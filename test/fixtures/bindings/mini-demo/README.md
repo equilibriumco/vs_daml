@@ -10,9 +10,9 @@ generation, so the baseline is recorded here instead. It guards against generato
 
 | What | Version |
 |---|---|
-| Daml SDK | 3.7.1 (the copy's `daml.yaml` is moved from upstream's 3.5.2) |
-| Generator | `oci://ghcr.io/peacefulstudio/dpm-codegen-cs:0.8.0@sha256:002f7382a01e141395d4cf62c6a42696c6778108c592444d9233ec31e26eeb38` |
-| Main package ID | `b2fd028a37023d031efa04d0f1a06c88d5e5614083e3fa236f680f95f9a36bf2` |
+| Daml SDK | 3.8.0 (the copy's `daml.yaml` is moved from upstream's 3.5.2) |
+| Generator | `oci://ghcr.io/peacefulstudio/dpm-codegen-cs:0.8.3@sha256:7fa067436c61647f999ea45f08f1ca72d89d3de50a54cf6116ab306249947533` |
+| Main package ID | `8d8150a4cc23139f4bb8e55d4086c8a7c7ba65070749329873c2baf228c83720` |
 
 Used by `RealGenerationUpdateTests` and `DamlTasksOnHostsTests` (`test/Equilibrium.Daml.Build.Tests`), which hold the
 generator to it, and by the binding index tests (`test/Equilibrium.Daml.VisualStudio.Roslyn.Tests`), which compile it

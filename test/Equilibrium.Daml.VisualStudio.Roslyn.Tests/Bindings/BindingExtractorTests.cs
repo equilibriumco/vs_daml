@@ -216,7 +216,7 @@ public class BindingExtractorTests
         found.Where(d => d.Name.Kind == DamlSymbolKind.Choice && d.Name.Entity == "Instrument").Select(d => d.Name.Member).Distinct()
             .ShouldBe(["Archive", "Mint", "TotalSupply"], ignoreOrder: true);
         found.ShouldAllBe(d => d.Name.Kind == DamlSymbolKind.Choice || d.Name.Kind == DamlSymbolKind.Field || d.Name.Kind == DamlSymbolKind.Template
-            ? d.Name.PackageId == "b2fd028a37023d031efa04d0f1a06c88d5e5614083e3fa236f680f95f9a36bf2" && d.Name.Module == "MiniDemo.Asset"
+            ? d.Name.PackageId == "8d8150a4cc23139f4bb8e55d4086c8a7c7ba65070749329873c2baf228c83720" && d.Name.Module == "MiniDemo.Asset"
             : d.Name.PackageId == null);
     }
 }

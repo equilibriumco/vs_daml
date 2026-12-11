@@ -25,7 +25,7 @@ public class SampleWorkspaceTests
         {
             var location = _locator.FindForFile(Repository.Sample(file));
             location.Diagnostics.ShouldBeEmpty(file);
-            location.Package.ShouldNotBeNull(file).SdkVersion.ShouldBe("3.7.1", file);
+            location.Package.ShouldNotBeNull(file).SdkVersion.ShouldBe("3.8.0", file);
         }
     }
 

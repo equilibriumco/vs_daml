@@ -12,7 +12,7 @@ The projects use `Equilibrium.Daml.Sdk` and `Equilibrium.Daml.Build.CSharp` of t
 `--daml-sdk` sets the Daml SDK in `daml.yaml`; `daml-dotnet-app` also takes `--allow-tool-install`
 (true by default), which lets the first build download the C# generator.
 
-Requires dpm 1.0.22 or later with Daml SDK 3.5.x or 3.6.x; `daml-dotnet-app` also needs JDK 17 or later
+Requires dpm 1.0.22 or later with Daml SDK 3.8.x or 3.7.x; `daml-dotnet-app` also needs JDK 17 or later
 and the .NET 10 SDK.
 
 Details: [user guide](https://github.com/equilibriumco/vs_daml/blob/main/docs/user-guide.md).

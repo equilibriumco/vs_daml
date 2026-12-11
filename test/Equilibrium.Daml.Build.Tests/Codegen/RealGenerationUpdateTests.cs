@@ -70,8 +70,8 @@ public sealed class RealGenerationUpdateTests : IDisposable
                 Path.Combine(_root, @"Contracts\Contracts.msbuildproj"), null, "0123456789abcdef", FolderName),
             dar)],
         DesignTime: false,
-        RuntimeVersion: "0.8.0")
-    { LedgerAbstractionsVersion = "0.8.0" };
+        RuntimeVersion: "0.8.3")
+    { LedgerAbstractionsVersion = "0.8.3" };
 
     private static Task<CodegenPlan> PlanAsync(CodegenRequest request) =>
         new CodegenPreflight(new ProcessRunner(), new PhysicalFileSystem(), Environment.GetEnvironmentVariable, SharedCodegenRoot, Locks)

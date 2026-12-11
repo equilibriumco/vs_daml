@@ -7,7 +7,7 @@
 
 namespace Fixture.Kinds.Asset;
 
-internal static class PackageRegistration_f212e3063732400d22fefbd51b4293366a542fddb4db3a16b14cc037486ce716
+internal static class PackageRegistration_500786230856fb39ef5c11f3b2cd6414714ecc41d739bfa3b78123e05dc79342
 {
     [global::System.Runtime.CompilerServices.ModuleInitializer]
     internal static void Register()

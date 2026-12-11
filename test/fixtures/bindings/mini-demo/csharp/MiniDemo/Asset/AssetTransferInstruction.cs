@@ -39,10 +39,10 @@ public sealed partial record AssetTransferInstruction(
     }
 
     /// <summary>Gets the template identifier.</summary>
-    public static global::Daml.Runtime.Data.Identifier TemplateId { get; } = new("b2fd028a37023d031efa04d0f1a06c88d5e5614083e3fa236f680f95f9a36bf2", "MiniDemo.Asset", "AssetTransferInstruction");
+    public static global::Daml.Runtime.Data.Identifier TemplateId { get; } = new("8d8150a4cc23139f4bb8e55d4086c8a7c7ba65070749329873c2baf228c83720", "MiniDemo.Asset", "AssetTransferInstruction");
 
     /// <summary>Gets the package ID.</summary>
-    public static string PackageId => "b2fd028a37023d031efa04d0f1a06c88d5e5614083e3fa236f680f95f9a36bf2";
+    public static string PackageId => "8d8150a4cc23139f4bb8e55d4086c8a7c7ba65070749329873c2baf228c83720";
 
     /// <summary>Gets the package name.</summary>
     public static string PackageName => "canton-mini-demo-hbde402d4f83a";

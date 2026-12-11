@@ -4,7 +4,7 @@
 
   <PropertyGroup>
     <EqDamlCodegenEnabled Condition="'$(EqDamlCodegenEnabled)' == ''">true</EqDamlCodegenEnabled>
-    <EqDamlCodegenComponent Condition="'$(EqDamlCodegenComponent)' == ''">oci://ghcr.io/peacefulstudio/dpm-codegen-cs:0.8.0@sha256:002f7382a01e141395d4cf62c6a42696c6778108c592444d9233ec31e26eeb38</EqDamlCodegenComponent>
+    <EqDamlCodegenComponent Condition="'$(EqDamlCodegenComponent)' == ''">oci://ghcr.io/peacefulstudio/dpm-codegen-cs:0.8.3@sha256:7fa067436c61647f999ea45f08f1ca72d89d3de50a54cf6116ab306249947533</EqDamlCodegenComponent>
     <EqDamlGeneratedOutputMode Condition="'$(EqDamlGeneratedOutputMode)' == ''">Intermediate</EqDamlGeneratedOutputMode>
     <EqDamlJavaHome Condition="'$(EqDamlJavaHome)' == ''">$(JAVA_HOME)</EqDamlJavaHome>
     <_EqDamlCSharpTasks>$(MSBuildThisFileDirectory)..\tasks\netstandard2.0\Equilibrium.Daml.Build.Tasks.dll</_EqDamlCSharpTasks>

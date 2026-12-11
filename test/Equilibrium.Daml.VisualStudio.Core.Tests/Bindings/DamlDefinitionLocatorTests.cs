@@ -11,7 +11,7 @@ namespace Equilibrium.Daml.VisualStudio.Core.Tests.Bindings;
 // The kinds fixture's Daml sources, whose generated C# the index is tested against.
 public sealed class DamlDefinitionLocatorTests : IDisposable
 {
-    private const string Package = "f212e3063732400d22fefbd51b4293366a542fddb4db3a16b14cc037486ce716";
+    private const string Package = "500786230856fb39ef5c11f3b2cd6414714ecc41d739bfa3b78123e05dc79342";
 
     private static readonly string Fixture = Path.Combine(Repository.Root, @"test\fixtures\bindings\kinds");
     private static readonly string Manifest = Path.Combine(Fixture, "daml.yaml");

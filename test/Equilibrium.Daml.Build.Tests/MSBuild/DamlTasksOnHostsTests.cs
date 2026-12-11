@@ -34,7 +34,7 @@ public sealed class DamlTasksOnHostsTests : IDisposable
         </Project>
         """;
 
-    private const string Manifest = "sdk-version: 3.7.1\nname: contracts\nversion: 1.2.0\nsource: daml\n";
+    private const string Manifest = "sdk-version: 3.8.0\nname: contracts\nversion: 1.2.0\nsource: daml\n";
 
     private readonly MSBuildSandbox _sandbox = new();
     private readonly FakeDpm _dpm = FakeDpm.Create(new FakeDpmScenario());
@@ -235,7 +235,7 @@ public sealed class DamlTasksOnHostsTests : IDisposable
           <Target Name="Build">
             <DamlCodegenCSharp ProjectPath="$(MSBuildProjectFullPath)" IntermediateOutputPath="obj\Debug\net10.0\" Configuration="Debug" TargetFramework="net10.0"
                 References="@(DamlRef)" DesignTime="$(DamlDesignTime)" DpmPath="$(EqDamlDpmPath)" JavaHome="$(EqDamlJavaHome)"
-                AllowToolInstall="$(EqDamlAllowToolInstall)" RuntimeVersion="$(DamlRuntimeVersion)" LedgerAbstractionsVersion="0.8.0" CodegenComponent="$(EqDamlCodegenComponent)"
+                AllowToolInstall="$(EqDamlAllowToolInstall)" RuntimeVersion="$(DamlRuntimeVersion)" LedgerAbstractionsVersion="0.8.3" CodegenComponent="$(EqDamlCodegenComponent)"
                 SkipPreflight="$(EqDamlSkipPreflight)">
               <Output TaskParameter="GeneratedFiles" ItemName="_EqDamlGenerated" />
             </DamlCodegenCSharp>
@@ -335,7 +335,7 @@ public sealed class DamlTasksOnHostsTests : IDisposable
             ["DamlDarFile"] = dar,
             ["EqDamlDpmPath"] = _dpm.ExecutablePath,
             ["EqDamlJavaHome"] = Path.Combine(_sandbox.Root, "jdk"),
-            ["DamlRuntimeVersion"] = "0.8.0",
+            ["DamlRuntimeVersion"] = "0.8.3",
             ["EqDamlCodegenComponent"] = cache.Pin.Reference,
             ["EqDamlSkipPreflight"] = "true",
         };
@@ -381,7 +381,7 @@ public sealed class DamlTasksOnHostsTests : IDisposable
             ["EqDamlJavaHome"] = Path.GetDirectoryName(Path.GetDirectoryName(java))!,
             // Installs the generator once on a machine that hasn't got it yet.
             ["EqDamlAllowToolInstall"] = "true",
-            ["DamlRuntimeVersion"] = "0.8.0",
+            ["DamlRuntimeVersion"] = "0.8.3",
         };
 
         var first = _sandbox.Build(host, hostPath, app, properties: properties);

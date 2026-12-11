@@ -37,10 +37,10 @@ public sealed partial record Note(
     }
 
     /// <summary>Gets the template identifier.</summary>
-    public static global::Daml.Runtime.Data.Identifier TemplateId { get; } = new("f212e3063732400d22fefbd51b4293366a542fddb4db3a16b14cc037486ce716", "Kinds.Asset", "Note");
+    public static global::Daml.Runtime.Data.Identifier TemplateId { get; } = new("500786230856fb39ef5c11f3b2cd6414714ecc41d739bfa3b78123e05dc79342", "Kinds.Asset", "Note");
 
     /// <summary>Gets the package ID.</summary>
-    public static string PackageId => "f212e3063732400d22fefbd51b4293366a542fddb4db3a16b14cc037486ce716";
+    public static string PackageId => "500786230856fb39ef5c11f3b2cd6414714ecc41d739bfa3b78123e05dc79342";
 
     /// <summary>Gets the package name.</summary>
     public static string PackageName => "kinds";

@@ -7,7 +7,7 @@
 
 namespace Names.More;
 
-internal static class PackageRegistration_e194b68a71c9665ced6e89582ec69acc38d4e9afac52386a607c819eacadadc9
+internal static class PackageRegistration_d04dd0823cd5a5ebc6e6076d8547b78565ad59078f37594174966b2e2acda860
 {
     [global::System.Runtime.CompilerServices.ModuleInitializer]
     internal static void Register()

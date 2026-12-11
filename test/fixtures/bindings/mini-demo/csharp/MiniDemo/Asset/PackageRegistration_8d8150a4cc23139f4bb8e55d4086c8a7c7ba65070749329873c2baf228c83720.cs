@@ -7,7 +7,7 @@
 
 namespace MiniDemo.Asset;
 
-internal static class PackageRegistration_b2fd028a37023d031efa04d0f1a06c88d5e5614083e3fa236f680f95f9a36bf2
+internal static class PackageRegistration_8d8150a4cc23139f4bb8e55d4086c8a7c7ba65070749329873c2baf228c83720
 {
     [global::System.Runtime.CompilerServices.ModuleInitializer]
     internal static void Register()

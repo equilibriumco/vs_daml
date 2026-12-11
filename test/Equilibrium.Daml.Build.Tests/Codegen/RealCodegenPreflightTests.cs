@@ -50,8 +50,8 @@ public sealed class RealCodegenPreflightTests : IDisposable
                 JavaHome: Path.GetDirectoryName(Path.GetDirectoryName(java))),
             [new CodegenInput(reference, Dar)],
             DesignTime: false,
-            RuntimeVersion: "0.8.0")
-        { LedgerAbstractionsVersion = "0.8.0" };
+            RuntimeVersion: "0.8.3")
+        { LedgerAbstractionsVersion = "0.8.3" };
     }
 
     private static CodegenPreflight Preflight(string codegenRoot) =>

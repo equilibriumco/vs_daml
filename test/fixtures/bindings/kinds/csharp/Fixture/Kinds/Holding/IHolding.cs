@@ -35,10 +35,10 @@ public interface IHolding : global::Daml.Runtime.Contracts.IDamlInterface, globa
     static global::Daml.Runtime.Data.Identifier global::Daml.Runtime.Contracts.IDamlInterface.InterfaceId => InterfaceId;
 
     /// <summary>Gets the interface identifier.</summary>
-    public static new global::Daml.Runtime.Data.Identifier InterfaceId { get; } = new("f212e3063732400d22fefbd51b4293366a542fddb4db3a16b14cc037486ce716", "Kinds.Holding", "Holding");
+    public static new global::Daml.Runtime.Data.Identifier InterfaceId { get; } = new("500786230856fb39ef5c11f3b2cd6414714ecc41d739bfa3b78123e05dc79342", "Kinds.Holding", "Holding");
 
     /// <summary>Gets the package ID.</summary>
-    static string global::Daml.Runtime.Contracts.IDamlInterface.PackageId => "f212e3063732400d22fefbd51b4293366a542fddb4db3a16b14cc037486ce716";
+    static string global::Daml.Runtime.Contracts.IDamlInterface.PackageId => "500786230856fb39ef5c11f3b2cd6414714ecc41d739bfa3b78123e05dc79342";
 
     /// <summary>Gets the package name.</summary>
     static string global::Daml.Runtime.Contracts.IDamlInterface.PackageName => "kinds";
@@ -47,7 +47,7 @@ public interface IHolding : global::Daml.Runtime.Contracts.IDamlInterface, globa
     static global::System.Version global::Daml.Runtime.Contracts.IDamlInterface.PackageVersion => new(1, 0, 0);
 
     /// <summary>Gets the compile-time Daml type descriptor.</summary>
-    static global::Daml.Runtime.Contracts.DamlTypeDescriptor global::Daml.Runtime.IDamlType.DamlTypeId => new(new global::Daml.Runtime.Data.Identifier("f212e3063732400d22fefbd51b4293366a542fddb4db3a16b14cc037486ce716", "Kinds.Holding", "Holding"), global::Daml.Runtime.Contracts.DamlTypeKind.Interface, "kinds");
+    static global::Daml.Runtime.Contracts.DamlTypeDescriptor global::Daml.Runtime.IDamlType.DamlTypeId => new(new global::Daml.Runtime.Data.Identifier("500786230856fb39ef5c11f3b2cd6414714ecc41d739bfa3b78123e05dc79342", "Kinds.Holding", "Holding"), global::Daml.Runtime.Contracts.DamlTypeKind.Interface, "kinds");
 
     /// <summary>Gets the pure type witness pairing this marker with its view record <see cref="global::Fixture.Kinds.Holding.HoldingView"/>; passing it to a generic method infers both type parameters from one argument.</summary>
     public static global::Daml.Runtime.Contracts.ViewDescriptor<IHolding, global::Fixture.Kinds.Holding.HoldingView> View { get; } = new();

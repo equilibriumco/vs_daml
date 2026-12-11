@@ -65,7 +65,7 @@ public sealed class GenerationUpdateTests : IDisposable
         new CodegenOptions(true, _cache.Pin, GeneratedOutputMode.Source, Root, JavaHome: null),
         [Input],
         DesignTime: false,
-        "0.8.0");
+        "0.8.3");
 
     // What the preflight found before the update took the lock.
     private CodegenPlan Plan(GenerationStatus found = GenerationStatus.Stale, string? darSha256 = null) => new(

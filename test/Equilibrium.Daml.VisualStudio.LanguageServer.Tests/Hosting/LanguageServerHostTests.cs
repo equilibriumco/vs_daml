@@ -193,9 +193,9 @@ public sealed class LanguageServerHostTests
     // main and test use the interfaces DAR, test also uses main's.
     private static InMemoryFileSystem MultiPackageFiles() => new InMemoryFileSystem()
         .AddFile(@"C:\repo\multi-package.yaml", "packages:\n- ./interfaces\n- ./main\n- ./test\n")
-        .AddFile(@"C:\repo\interfaces\daml.yaml", "sdk-version: 3.7.1\nname: interfaces\nversion: 1.0.0\nsource: daml\n")
-        .AddFile(@"C:\repo\main\daml.yaml", "sdk-version: 3.7.1\nname: main\nversion: 1.0.0\nsource: daml\ndata-dependencies:\n  - ../interfaces/.daml/dist/interfaces-1.0.0.dar\n")
-        .AddFile(@"C:\repo\test\daml.yaml", "sdk-version: 3.7.1\nname: test\nversion: 1.0.0\nsource: daml\ndata-dependencies:\n  - ../interfaces/.daml/dist/interfaces-1.0.0.dar\n  - ../main/.daml/dist/main-1.0.0.dar\n");
+        .AddFile(@"C:\repo\interfaces\daml.yaml", "sdk-version: 3.8.0\nname: interfaces\nversion: 1.0.0\nsource: daml\n")
+        .AddFile(@"C:\repo\main\daml.yaml", "sdk-version: 3.8.0\nname: main\nversion: 1.0.0\nsource: daml\ndata-dependencies:\n  - ../interfaces/.daml/dist/interfaces-1.0.0.dar\n")
+        .AddFile(@"C:\repo\test\daml.yaml", "sdk-version: 3.8.0\nname: test\nversion: 1.0.0\nsource: daml\ndata-dependencies:\n  - ../interfaces/.daml/dist/interfaces-1.0.0.dar\n  - ../main/.daml/dist/main-1.0.0.dar\n");
 
     private static WorkspaceContext MultiPackage(ServerMode mode = ServerMode.MultiIde) => new()
     {
@@ -446,7 +446,7 @@ public sealed class LanguageServerHostTests
         host.Channel.TryGet(out var attached, out var sessionId).ShouldBeTrue();
         attached.ShouldBeSameAs(rpc);
         sessionId.ShouldBe(connection.SessionId);
-        host.LastResolution.ShouldNotBeNull().ContextSdkVersion.ShouldBe("3.7.1");
+        host.LastResolution.ShouldNotBeNull().ContextSdkVersion.ShouldBe("3.8.0");
         host.IsReady.ShouldBeTrue();
         host.AttachRpc(rpc);
         readyEvents.ShouldBe(1, "attaching the same connection again must not resubscribe session features");

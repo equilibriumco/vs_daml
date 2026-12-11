@@ -11,7 +11,7 @@
     output is the same for the same parameters; the folder must not exist yet.
 
 .EXAMPLE
-    pwsh scripts/new-scale-fixture.ps1 -Path $env:TEMP\scale -SdkPackageVersion 0.9.1-beta.0 -RuntimeVersion 0.8.0
+    pwsh scripts/new-scale-fixture.ps1 -Path $env:TEMP\scale -SdkPackageVersion 0.9.1-beta.0 -RuntimeVersion 0.8.3
 #>
 [CmdletBinding()]
 param(
@@ -19,7 +19,7 @@ param(
     [Parameter(Mandatory)] [string] $SdkPackageVersion,
     [Parameter(Mandatory)] [string] $RuntimeVersion,
     [string] $PackagePrefix = 'Equilibrium.Daml',
-    [string] $DamlSdk = '3.7.1',
+    [string] $DamlSdk = '3.8.0',
     [ValidateRange(1, 100)] [int] $Packages = 20,
     [ValidateRange(1, 500)] [int] $ModulesPerPackage = 50,
     [ValidateRange(20, 1000)] [int] $LinesPerModule = 100,

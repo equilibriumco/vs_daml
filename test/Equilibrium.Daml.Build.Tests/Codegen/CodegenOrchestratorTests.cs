@@ -58,7 +58,7 @@ public sealed class CodegenOrchestratorTests : IDisposable
     private GenerationReference Reference(string name, string id) => new(
         DamlReferenceSource.EqDamlReference, $@"..\{name}\{name}.msbuildproj", Path.Combine(_root, $@"{name}\{name}.msbuildproj"), "Contracts", id, $"{name}-{id}");
 
-    private CodegenRequest Request(bool designTime = false, string? runtime = "0.8.0", params GenerationReference[] references) => new(
+    private CodegenRequest Request(bool designTime = false, string? runtime = "0.8.3", params GenerationReference[] references) => new(
         Project,
         "Debug",
         "net10.0",
@@ -67,7 +67,7 @@ public sealed class CodegenOrchestratorTests : IDisposable
         (references.Length == 0 ? [Contracts] : references).Select(r => new CodegenInput(r, Dar)).ToList(),
         designTime,
         runtime)
-    { LedgerAbstractionsVersion = "0.8.0" };
+    { LedgerAbstractionsVersion = "0.8.3" };
 
     // The same project in another configuration, target framework or output mode.
     private CodegenRequest Request(string configuration, string targetFramework, GeneratedOutputMode mode, string root) => Request() with

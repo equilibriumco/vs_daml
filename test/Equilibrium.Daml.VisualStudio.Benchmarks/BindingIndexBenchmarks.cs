@@ -25,7 +25,7 @@ namespace Equilibrium.Daml.VisualStudio.Benchmarks;
 [MemoryDiagnoser]
 public class BindingIndexBenchmarks : IDisposable
 {
-    private const string Package = "f212e3063732400d22fefbd51b4293366a542fddb4db3a16b14cc037486ce716";
+    private const string Package = "500786230856fb39ef5c11f3b2cd6414714ecc41d739bfa3b78123e05dc79342";
     private const int Generations = 50;
 
     private readonly string _root = Path.Combine(Path.GetTempPath(), "daml-index-bench-" + Guid.NewGuid().ToString("N"));
@@ -145,8 +145,8 @@ public class BindingIndexBenchmarks : IDisposable
         string[] folders =
         [
             Path.Combine(packages, @"microsoft.netcore.app.ref\10.0.0\ref\net10.0"),
-            Path.Combine(packages, @"daml.runtime\0.8.0\lib\net10.0"),
-            Path.Combine(packages, @"daml.ledger.abstractions\0.8.0\lib\net10.0"),
+            Path.Combine(packages, @"daml.runtime\0.8.3\lib\net10.0"),
+            Path.Combine(packages, @"daml.ledger.abstractions\0.8.3\lib\net10.0"),
         ];
         return folders.SelectMany(f => Directory.GetFiles(f, "*.dll")).Select(f => (MetadataReference)MetadataReference.CreateFromFile(f)).ToList();
     }

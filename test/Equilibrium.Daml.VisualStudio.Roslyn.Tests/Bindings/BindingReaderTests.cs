@@ -12,7 +12,7 @@ namespace Equilibrium.Daml.VisualStudio.Roslyn.Tests.Bindings;
 public sealed class BindingReaderTests : IDisposable
 {
     private const string Package = GeneratedCode.KindsPackage;
-    private const string Other = "b2fd028a37023d031efa04d0f1a06c88d5e5614083e3fa236f680f95f9a36bf2";
+    private const string Other = "8d8150a4cc23139f4bb8e55d4086c8a7c7ba65070749329873c2baf228c83720";
 
     private readonly GenerationsOnDisk _disk = new();
     private readonly GenerationCatalog _catalog = new();

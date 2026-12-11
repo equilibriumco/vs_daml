@@ -10,9 +10,9 @@ namespace Equilibrium.Daml.Build.Tests;
 /// </summary>
 internal static class MiniDemo
 {
-    public const string Sdk = "3.7.1";
+    public const string Sdk = "3.8.0";
 
-    public const string PackageId = "b2fd028a37023d031efa04d0f1a06c88d5e5614083e3fa236f680f95f9a36bf2";
+    public const string PackageId = "8d8150a4cc23139f4bb8e55d4086c8a7c7ba65070749329873c2baf228c83720";
 
     public static string Daml { get; } = Path.Combine(Repository.Root, @"third_party\canton-dotnet-sdk-mini-demo\daml");
 

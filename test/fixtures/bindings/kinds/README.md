@@ -11,9 +11,9 @@ from them, so they test against the generator's real output rather than a guess 
 
 | What | Version |
 |---|---|
-| Daml SDK | 3.7.1 (`daml.yaml`) |
-| Generator | `oci://ghcr.io/peacefulstudio/dpm-codegen-cs:0.8.0@sha256:002f7382a01e141395d4cf62c6a42696c6778108c592444d9233ec31e26eeb38`, the default of `Equilibrium.Daml.Build.CSharp` |
-| Main package ID | `f212e3063732400d22fefbd51b4293366a542fddb4db3a16b14cc037486ce716` |
+| Daml SDK | 3.8.0 (`daml.yaml`) |
+| Generator | `oci://ghcr.io/peacefulstudio/dpm-codegen-cs:0.8.3@sha256:7fa067436c61647f999ea45f08f1ca72d89d3de50a54cf6116ab306249947533`, the default of `Equilibrium.Daml.Build.CSharp` |
+| Main package ID | `500786230856fb39ef5c11f3b2cd6414714ecc41d739bfa3b78123e05dc79342` |
 
 ## Keeping it current
 `BindingFixtureTests` in `test/Equilibrium.Daml.Build.Tests` (category `MSBuild`, backend `Real`) builds this package and generates
