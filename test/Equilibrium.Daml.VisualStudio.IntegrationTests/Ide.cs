@@ -465,6 +465,18 @@ internal static class Ide
     private static void UseThisBuildsPackages(string root)
     {
         var packages = Path.Combine(RepoRoot(), "artifacts", "packages");
+        // Source mapping takes exact IDs or prefixes ending in *, never "*.Sdk": anything it doesn't
+        // map to this build falls through to the machine's cache, stale copies included.
+        var ids = Directory.Exists(packages)
+            ? Directory.GetFiles(packages, "*.nupkg")
+                .Select(f => System.Text.RegularExpressions.Regex.Match(Path.GetFileName(f), @"^(?<id>.+?)\.\d+\.\d+\.\d+.*\.nupkg$"))
+                .Where(m => m.Success)
+                .Select(m => m.Groups["id"].Value)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList()
+            : [];
+        Assert.True(ids.Count > 0, $"No packages in {packages}; run pwsh scripts/pack.ps1 before the IDE tests.");
+        var thisBuild = string.Join(Environment.NewLine, ids.Select(id => $"""      <package pattern="{id}" />"""));
         Directory.CreateDirectory(root);
         File.Copy(Path.Combine(RepoRoot(), "global.json"), Path.Combine(root, "global.json"), overwrite: true);
         var machineCache = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".nuget", "packages");
@@ -482,8 +494,7 @@ internal static class Ide
               </packageSources>
               <packageSourceMapping>
                 <packageSource key="this-build">
-                  <package pattern="*.Sdk" />
-                  <package pattern="*.Build.CSharp" />
+            {thisBuild}
                 </packageSource>
                 <packageSource key="machine-cache">
                   <package pattern="*" />
