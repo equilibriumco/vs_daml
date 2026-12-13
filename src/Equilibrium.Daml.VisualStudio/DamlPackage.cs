@@ -61,6 +61,13 @@ public sealed class DamlPackage : ToolkitPackage
             .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "unknown";
         logger.Log(DamlLogCategory.Extension, DamlLogLevel.Information, $"EQ Daml Tools loaded (version {version})");
 
+        // The package loads for an active Daml editor, whose document Visual Studio may have
+        // opened too early in its start to load the language client for.
+        if (componentModel is not null)
+        {
+            LanguageClient.MissedClientLoadCheck.Start(componentModel, logger, JoinableTaskFactory, DisposalToken);
+        }
+
         // The Extensions > EQ Daml Tools menu.
         await this.RegisterCommandsAsync();
 

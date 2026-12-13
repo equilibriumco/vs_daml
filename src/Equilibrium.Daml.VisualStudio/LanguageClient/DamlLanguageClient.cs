@@ -55,6 +55,7 @@ internal sealed class DamlLanguageClient : ILanguageClient, ILanguageClientCusto
     private readonly MultiPackageOfferBar _multiPackageOfferBar;
     private readonly DamlSettingsMonitor _settings = new();
     private int _version;
+    private int _loaded;
     private string? _openedFolder;
 
     [ImportingConstructor]
@@ -140,7 +141,15 @@ internal sealed class DamlLanguageClient : ILanguageClient, ILanguageClientCusto
     /// <summary>The host behind this client, for commands such as Restart.</summary>
     public LanguageServerHost Host => _host;
 
-    public Task OnLoadedAsync() => _sequence.StartAsync(CancellationToken.None);
+    /// <summary>Whether Visual Studio has loaded this client, after which it listens to the start and stop events.</summary>
+    public bool LoadedByVisualStudio => Volatile.Read(ref _loaded) != 0;
+
+    public Task OnLoadedAsync()
+    {
+        Volatile.Write(ref _loaded, 1);
+        _logger.Log(DamlLogCategory.LanguageServer, DamlLogLevel.Information, "Visual Studio loaded the language client.");
+        return _sequence.StartAsync(CancellationToken.None);
+    }
 
     public async Task<Connection?> ActivateAsync(CancellationToken token)
     {
