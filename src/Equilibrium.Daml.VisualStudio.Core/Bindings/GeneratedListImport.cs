@@ -64,48 +64,63 @@ public static class GeneratedListImport
 /// <summary>What to do about a list an evaluation missed.</summary>
 public enum MissedListAction
 {
-    /// <summary>Nothing: the list was seen, or a reload was asked for already.</summary>
+    /// <summary>Nothing: the list was seen, or the project was evaluated again for the list as it is.</summary>
     None,
 
     /// <summary>Have the project evaluated again.</summary>
     EvaluateAgain,
 
-    /// <summary>Evaluating again didn't help: ask for the project to be reloaded.</summary>
-    AskForReload,
+    /// <summary>
+    /// Evaluating again didn't make Visual Studio import the list, and the list was written anew
+    /// since: have the project evaluated again, and say why this goes on until a reload.
+    /// </summary>
+    EvaluateAgainAndExplain,
+
+    /// <summary>The same, after it was explained: have the project evaluated again.</summary>
+    EvaluateAgainQuietly,
 }
 
 /// <summary>
-/// Keeps track of the lists evaluations missed, so a project is evaluated again once, and if that
-/// doesn't help (Visual Studio may go on holding what it found missing, as after a package cache
-/// emptied under it) a reload is asked for once, rather than after every build. A list that is seen
-/// again is forgotten. Thread-safe.
+/// Keeps track of the lists evaluations missed. A project that missed its list is evaluated again,
+/// which gives IntelliSense the files the list names now, whether or not the new evaluation imports
+/// the list. Visual Studio may go on holding what it found missing, as after a package cache
+/// emptied under it: its evaluations then never import the list, nothing tells it that a build
+/// wrote the list anew, and IntelliSense would stay where the last evaluation left it. So such a
+/// project is evaluated again each time its list was written since the last time, with the reason
+/// given once. A list that is seen again is forgotten. Thread-safe.
 /// </summary>
 public sealed class MissedLists
 {
-    private readonly Dictionary<string, MissedListAction> _done = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, (DateTime Written, bool Explained)> _missed = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>What to do now that the evaluation did or didn't miss <paramref name="list"/>.</summary>
-    public MissedListAction Next(string list, bool missed)
+    /// <param name="list">The list's path.</param>
+    /// <param name="missed">Whether the evaluation missed it.</param>
+    /// <param name="written">When the list was last written.</param>
+    public MissedListAction Next(string list, bool missed, DateTime written)
     {
         if (list is null)
         {
             throw new ArgumentNullException(nameof(list));
         }
-        lock (_done)
+        lock (_missed)
         {
             if (!missed)
             {
-                _done.Remove(list);
+                _missed.Remove(list);
                 return MissedListAction.None;
             }
-            var next = _done.TryGetValue(list, out var done)
-                ? done == MissedListAction.EvaluateAgain ? MissedListAction.AskForReload : MissedListAction.None
-                : MissedListAction.EvaluateAgain;
-            if (next != MissedListAction.None)
+            if (!_missed.TryGetValue(list, out var last))
             {
-                _done[list] = next;
+                _missed[list] = (written, false);
+                return MissedListAction.EvaluateAgain;
             }
-            return next;
+            if (written <= last.Written)
+            {
+                return MissedListAction.None;
+            }
+            _missed[list] = (written, true);
+            return last.Explained ? MissedListAction.EvaluateAgainQuietly : MissedListAction.EvaluateAgainAndExplain;
         }
     }
 }

@@ -53,21 +53,42 @@ public class GeneratedListImportTests
         GeneratedListImport.ListPath(@"C:\sln\App", @"obj\", "App.csproj", "Debug", framework).ShouldBeNull();
     }
 
-    // Evaluated again once; if that doesn't help (Visual Studio may still hold what it found missing),
-    // a reload is asked for once, and nothing more until the list is seen.
+    private static readonly DateTime Written = new(2026, 12, 12, 22, 0, 0, DateTimeKind.Utc);
+
+    // Evaluating again gives IntelliSense what the list names now; while the list stays as it is,
+    // doing it once more would change nothing.
     [Fact, Trait("Category", "Unit")]
-    public void A_missed_list_is_evaluated_again_once_then_a_reload_is_asked_for_once()
+    public void A_missed_list_is_evaluated_again_once_while_it_stays_the_same()
     {
         var lists = new MissedLists();
 
         var actions = new[]
         {
-            lists.Next(List, missed: true),
-            lists.Next(List, missed: true),
-            lists.Next(List, missed: true),
+            lists.Next(List, missed: true, Written),
+            lists.Next(List, missed: true, Written),
+            lists.Next(List, missed: true, Written),
         };
 
-        actions.ShouldBe([MissedListAction.EvaluateAgain, MissedListAction.AskForReload, MissedListAction.None]);
+        actions.ShouldBe([MissedListAction.EvaluateAgain, MissedListAction.None, MissedListAction.None]);
+    }
+
+    // Visual Studio may go on holding what it found missing and never import the list, so it doesn't
+    // notice a build writing the list anew: each new list is evaluated again, the first with the reason.
+    [Fact, Trait("Category", "Unit")]
+    public void A_list_still_missed_is_evaluated_again_each_time_it_was_written_anew()
+    {
+        var lists = new MissedLists();
+        lists.Next(List, missed: true, Written);
+
+        var actions = new[]
+        {
+            lists.Next(List, missed: true, Written.AddMinutes(5)),
+            lists.Next(List, missed: true, Written.AddMinutes(5)),
+            lists.Next(List, missed: true, Written.AddMinutes(9)),
+            lists.Next(List, missed: true, Written.AddMinutes(12)),
+        };
+
+        actions.ShouldBe([MissedListAction.EvaluateAgainAndExplain, MissedListAction.None, MissedListAction.EvaluateAgainQuietly, MissedListAction.EvaluateAgainQuietly]);
     }
 
     // Once seen, the list is forgotten: a later Clean of an older package, or a deleted obj, starts afresh.
@@ -75,11 +96,12 @@ public class GeneratedListImportTests
     public void A_list_seen_again_starts_afresh()
     {
         var lists = new MissedLists();
-        lists.Next(List, missed: true);
-        lists.Next(List, missed: true);
+        lists.Next(List, missed: true, Written);
+        lists.Next(List, missed: true, Written.AddMinutes(5));
 
-        lists.Next(List.ToUpperInvariant(), missed: false).ShouldBe(MissedListAction.None);
-        lists.Next(List, missed: true).ShouldBe(MissedListAction.EvaluateAgain);
+        lists.Next(List.ToUpperInvariant(), missed: false, Written.AddMinutes(5)).ShouldBe(MissedListAction.None);
+        lists.Next(List, missed: true, Written.AddMinutes(5)).ShouldBe(MissedListAction.EvaluateAgain);
+        lists.Next(List, missed: true, Written.AddMinutes(6)).ShouldBe(MissedListAction.EvaluateAgainAndExplain);
     }
 
     // A project without the package, or the outer evaluation of one with several target frameworks.

@@ -19,8 +19,11 @@ namespace Equilibrium.Daml.VisualStudio.Bindings;
 /// a Clean of an older package deleted it, or the package itself wasn't restored yet) goes
 /// unnoticed when a build writes it, and IntelliSense lacks every binding until the project is
 /// reloaded. Looked at after builds and background updates, and when the bindings of a solution
-/// are first read; when evaluating again doesn't help, the log asks once for a reload. Visual
-/// Studio's evaluations leave out private properties, so the list's path comes from public ones.
+/// are first read. Evaluating again gives IntelliSense the files of the list as it is, but Visual
+/// Studio may still not import the list (it goes on holding what it found missing when it first
+/// evaluated the project, as after a package cache emptied under it); the project is then evaluated
+/// again each time a build wrote the list anew, and the log says once that only a reload ends that.
+/// Visual Studio's evaluations leave out private properties, so the list's path comes from public ones.
 /// </summary>
 [Export]
 [PartCreationPolicy(CreationPolicy.Shared)]
@@ -76,22 +79,29 @@ internal sealed class GeneratedListImports
             return false;
         }
         var project = $"{Path.GetFileName(unconfigured.FullPath)} ({configured.ProjectConfiguration.Name})";
-        switch (_missed.Next(list, missed))
+        // Read only for a list the evaluation missed, which is one that exists.
+        var written = missed ? File.GetLastWriteTimeUtc(list) : default;
+        switch (_missed.Next(list, missed, written))
         {
             case MissedListAction.EvaluateAgain:
                 _logger.Log(DamlLogCategory.Extension, DamlLogLevel.Information,
                     $"{project} didn't see {Path.GetFileName(list)}, written after it was last evaluated; evaluating it again so IntelliSense gets the generated C#.");
-                // Marked dirty under the write lock, the evaluation is redone when the lock is let go, and
-                // the new one imports the list. The project file itself doesn't change.
-                await locks.WriteLockAsync(access => WithEvaluationAsync(access.GetProjectAsync, configured, MarkDirty), CancellationToken.None).ConfigureAwait(false);
-                return true;
-            case MissedListAction.AskForReload:
-                _logger.Log(DamlLogCategory.Extension, DamlLogLevel.Warning,
-                    $"{project} still doesn't see {Path.GetFileName(list)} after being evaluated again, so IntelliSense lacks the generated C#; reload the project (right-click it > Reload Project).");
-                return false;
+                break;
+            case MissedListAction.EvaluateAgainAndExplain:
+                _logger.Log(DamlLogCategory.Extension, DamlLogLevel.Information,
+                    $"{project} still doesn't import {Path.GetFileName(list)}: Visual Studio goes on holding what was missing when it first evaluated the project, so it won't notice the list changing. "
+                    + "Evaluating the project again now, and after every build that changes the list, so IntelliSense keeps up; to have Visual Studio watch the list itself, unload and reload the project (right-click it > Unload Project, then Reload Project).");
+                break;
+            case MissedListAction.EvaluateAgainQuietly:
+                _logger.Log(DamlLogCategory.Extension, DamlLogLevel.Debug, $"{project}: {Path.GetFileName(list)} changed; evaluating the project again.");
+                break;
             default:
                 return false;
         }
+        // Marked dirty under the write lock, the evaluation is redone when the lock is let go, and
+        // the design-time build after it reads the list afresh. The project file itself doesn't change.
+        await locks.WriteLockAsync(access => WithEvaluationAsync(access.GetProjectAsync, configured, MarkDirty), CancellationToken.None).ConfigureAwait(false);
+        return true;
     }
 
     // Uses the evaluation under the lock the caller holds. It takes the lock's method rather than the

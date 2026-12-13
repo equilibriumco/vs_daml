@@ -252,7 +252,8 @@ full file contents.
 | Bar: "… keeps crashing and was stopped." | More than five crashes in three minutes. Check the *EQ Daml Tools: Language Server* pane, fix the cause, click **Restart**. |
 | Bar: "… stopped responding and was restarted." | No answer for two minutes. Report it if it repeats. |
 | Colors but no errors or hover | The file is outside the open workspace. |
-| CS0246 on generated types although the build succeeds | Visual Studio evaluated the project before the first generation. The extension re-evaluates after the next build; if it persists, reload the project. |
+| CS0246 on generated types although the build succeeds | Visual Studio evaluated the project before the first generation, or before the package was restored. The extension has it evaluated again after each build that changes the generated files; build once more. If it persists, right-click the project > **Unload Project**, then **Reload Project**. |
+| No errors, hover or lenses in a `.daml` file that was open when Visual Studio started | Visual Studio 18.14 can skip a Daml file it opens in its first seconds. The extension asks it to load the language client about three seconds after it comes up; if nothing happens, open another `.daml` file. |
 | Errors listed twice | Live errors from the server and build errors from the last build. Build again or edit the file. |
 
 ## Known limitations
