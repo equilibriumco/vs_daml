@@ -102,9 +102,9 @@ public sealed class MixedDotnetSampleTests : IDisposable
     // both supported SDK lines.
     [SkippableTheory, Trait("Category", "MSBuild"), Trait("Backend", "Real"), Trait("RequiresDaml", "true"), Trait("RequiresJava", "true")]
     [InlineData(MSBuildHost.MSBuildExe, "3.8.0")]
-    [InlineData(MSBuildHost.MSBuildExe, "3.7.1")]
+    [InlineData(MSBuildHost.MSBuildExe, "3.7.6")]
     [InlineData(MSBuildHost.Dotnet, "3.8.0")]
-    [InlineData(MSBuildHost.Dotnet, "3.7.1")]
+    [InlineData(MSBuildHost.Dotnet, "3.7.6")]
     public async Task The_sample_solution_builds_runs_and_passes_its_Daml_tests(MSBuildHost host, string sdk)
     {
         using var alone = await DpmHome.ExclusiveAsync();

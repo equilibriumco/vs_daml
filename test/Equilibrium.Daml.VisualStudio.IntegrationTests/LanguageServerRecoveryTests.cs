@@ -74,13 +74,13 @@ public class LanguageServerRecoveryTests
     public async Task A_package_on_sdk_3_7_is_served_and_a_file_from_elsewhere_does_not_disturb_it()
     {
         await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
-        var folder = Ide.CopySample("broken", sdkVersion: "3.7.1");
+        var folder = Ide.CopySample("broken", sdkVersion: "3.7.6");
         Ide.OpenFolder(folder);
         try
         {
             Ide.OpenFile(Path.Combine(folder, "daml", "TypeError.daml"));
             await Ide.WaitForServerAsync(ready: true, ServerStart);
-            Assert.True(await ErrorListHasAsync(Path.Combine(folder, "daml", "TypeError.daml"), TimeSpan.FromSeconds(60)), "No error for TypeError.daml on SDK 3.7.1.");
+            Assert.True(await ErrorListHasAsync(Path.Combine(folder, "daml", "TypeError.daml"), TimeSpan.FromSeconds(60)), "No error for TypeError.daml on SDK 3.7.6.");
 
             // A Daml file with no daml.yaml above it once took multi-ide down entirely.
             Ide.OpenFile(Path.Combine(Ide.RepoRoot(), "test", "fixtures", "lexer", "keywords.daml"));

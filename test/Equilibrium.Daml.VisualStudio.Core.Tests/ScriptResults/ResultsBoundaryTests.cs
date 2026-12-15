@@ -93,7 +93,7 @@ public class ResultsBoundaryTests
     }
 
     [Theory, Trait("Category", "Unit")]
-    [InlineData("3.7.1")]
+    [InlineData("3.7.6")]
     [InlineData("3.8.0")]
     public void The_results_of_both_supported_sdks_fit_the_shipped_page_script(string sdk)
     {

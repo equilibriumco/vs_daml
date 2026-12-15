@@ -32,7 +32,7 @@ public class DamlcContractTests
     public DamlcContractTests(ITestOutputHelper output) => _output = output;
 
     public static IEnumerable<object[]> Matrix() =>
-        from sdk in new[] { "3.8.0", "3.7.1" }
+        from sdk in new[] { "3.8.0", "3.7.6" }
         from mode in new[] { "multi-ide", "ide" }
         select new object[] { sdk, mode };
 
@@ -141,7 +141,7 @@ public class DamlcContractTests
     // import line itself damlc finds nothing, so the probe is a use of the name.
     [SkippableTheory, Trait("Category", "Contract"), Trait("RequiresDaml", "true")]
     [InlineData("3.8.0")]
-    [InlineData("3.7.1")]
+    [InlineData("3.7.6")]
     public async Task Definition_of_a_name_from_another_package_opens_its_source(string sdk)
     {
         using var sample = SampleCopy.Create("multi-package", sdk);
@@ -379,7 +379,7 @@ public class DamlcContractTests
     // issue is fixed, the DAR event alone will do and the extra events become harmless.
     [SkippableTheory, Trait("Category", "Contract"), Trait("RequiresDaml", "true")]
     [InlineData("3.8.0")]
-    [InlineData("3.7.1")]
+    [InlineData("3.7.6")]
     public async Task A_package_whose_DAR_came_back_after_a_clean_starts_again_once_told_its_manifest_changed(string sdk)
     {
         using var sample = SampleCopy.Create("multi-package", sdk);
