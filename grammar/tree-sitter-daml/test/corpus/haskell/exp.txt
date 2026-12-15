@@ -638,12 +638,13 @@ a = a ':++ a
     (bind
       (variable)
       (match
-        (apply
-          (variable)
-          (th_quoted_name
-            (ERROR
-              (UNEXPECTED '+'))
-            (variable)))))))
+        (infix
+          (apply
+            (variable)
+            (th_quoted_name
+              (MISSING variable)))
+          (constructor_operator)
+          (variable))))))
 
 ================================================================================
 exp: lambda simple

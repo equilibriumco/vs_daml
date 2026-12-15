@@ -23,9 +23,10 @@ New-Item -ItemType Directory -Force $Out | Out-Null
 
 $runtimeCommit = (Get-Content -Raw (Join-Path $PSScriptRoot '..\tree-sitter-runtime.txt') | ConvertFrom-StringData).commit.Trim()
 $runtime = Join-Path $Out 'tree-sitter'
-# The patches in runtime-patches/ go on top of the checkout. A marker records which ones were
+# The patches in runtime-patches/, when there are any, go on top of the checkout. A marker records which ones were
 # applied, and the checkout is made afresh when the commit or the set of patches changes.
-$patches = @(Get-ChildItem (Join-Path $PSScriptRoot '..\runtime-patches') -Filter *.patch | Sort-Object Name)
+$patchFolder = Join-Path $PSScriptRoot '..\runtime-patches'
+$patches = @(if (Test-Path $patchFolder) { Get-ChildItem $patchFolder -Filter *.patch | Sort-Object Name })
 $wantedPatches = ($patches | ForEach-Object { "$($_.Name) $((Get-FileHash $_.FullName).Hash)" }) -join "`n"
 $appliedMarker = Join-Path $runtime 'applied-patches.txt'
 $appliedPatches = if (Test-Path $appliedMarker) { ([string](Get-Content -Raw $appliedMarker)).Trim() } else { $null }

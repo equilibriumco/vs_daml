@@ -9,8 +9,8 @@
 | Commit | `97288e585b0bd44199720280d067fa35bacd81ff` |
 | Taken | 2026-10-14 |
 | License | MIT (kept in `tree-sitter-daml/LICENSE`) |
-| tree-sitter CLI | `0.27.2`, pinned in `tree-sitter-daml/package.json` (upstream asked for `^0.27.0`) |
-| tree-sitter runtime | `v0.27.2` = `3fb7be49145acfb07e33b61ed5689e2b6771b2e9`, pinned in `tree-sitter-runtime.txt`; built into the fuzzer and the native library (`native/`). Bump it with the CLI. |
+| tree-sitter CLI | `0.27.3`, pinned in `tree-sitter-daml/package.json` (upstream asked for `^0.27.0`) |
+| tree-sitter runtime | `v0.27.3` = `a1e07467b9bcfffe154936c496450ef0f7c0e80a`, pinned in `tree-sitter-runtime.txt`; built into the fuzzer and the native library (`native/`). Bump it with the CLI. |
 
 ## What was taken
 
@@ -120,9 +120,9 @@ after `(-1)` must invalidate the old expression and recover the bind pattern.
 sequences through the exported API. The grammar's negative-literal conflict also fixes the
 full parse of `Fpml.daml`, which is no longer a corpus exception.
 
-## Changed ranges after error recovery (patched runtime)
+## Changed ranges after error recovery (fixed in tree-sitter 0.27.3)
 
-With tree-sitter 0.27.1, seed 987 of `cpp: newline after decl in layout with one-way if`
+With tree-sitter 0.27.1 and 0.27.2, seed 987 of `cpp: newline after decl in layout with one-way if`
 reports an unexpected scope change for `#endif` outside the reported changed ranges, and
 unmodified tree-sitter-haskell 0.24.1 fails the same way. The trees are right: an error at
 the top of the file leaves the layout scanner in a state that puts the final `#endif` inside
@@ -130,11 +130,12 @@ the instance body, and undoing the error moves it back out. The runtime misses t
 `ts_subtree_get_changed_ranges`, after re-aligning its two iterators by depth, compares the
 enclosing `declarations` nodes from the middle and declares them identical.
 
-`runtime-patches/changed-ranges-after-realignment.patch` fixes that in every runtime we build
-(the fuzzer and `daml_ts.dll`); the native smoke test replays the sequence and checks that the
-`#endif` line is in the ranges. The CLI's bundled runtime takes no patch, so `tree-sitter fuzz`
-still fails this seed until the pinned CLI includes the fix; the patch goes with that bump.
-Not reported upstream yet.
+Until 0.27.3 a patch of ours, `runtime-patches/changed-ranges-after-realignment.patch`, fixed
+that in every runtime we built (the fuzzer and `daml_ts.dll`), while the CLI's bundled runtime
+kept failing this seed. tree-sitter 0.27.3 fixes it upstream ("don't trust a changed-ranges
+match partway through a node"), so the patch went with the bump to that release. The native
+smoke test still replays the sequence and checks that the `#endif` line is in the ranges, and
+the seed passes with the CLI.
 
 Replay in the grammar directory:
 `TREE_SITTER_SEED=987 npx tree-sitter fuzz --iterations 1 -i "cpp: newline after decl in layout with one-way if"`.
