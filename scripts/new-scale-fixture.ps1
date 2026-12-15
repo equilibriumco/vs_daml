@@ -11,7 +11,7 @@
     output is the same for the same parameters; the folder must not exist yet.
 
 .EXAMPLE
-    pwsh scripts/new-scale-fixture.ps1 -Path $env:TEMP\scale -SdkPackageVersion 0.9.1-beta.0 -RuntimeVersion 0.8.3
+    pwsh scripts/new-scale-fixture.ps1 -Path $env:TEMP\scale -SdkPackageVersion 0.9.2-beta.0 -RuntimeVersion 0.8.3
 #>
 [CmdletBinding()]
 param(

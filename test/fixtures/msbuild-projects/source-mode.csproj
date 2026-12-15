@@ -8,7 +8,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Equilibrium.Daml.Build.CSharp" Version="0.9.1-beta" PrivateAssets="all" />
+    <PackageReference Include="Equilibrium.Daml.Build.CSharp" Version="0.9.2-beta" PrivateAssets="all" />
     <PackageReference Include="Daml.Runtime" Version="0.8.3" />
     <PackageReference Include="Daml.Ledger.Abstractions" Version="0.8.3" />
     <EqDamlReference Include="..\Contracts\Contracts.msbuildproj" Namespace="Contracts" />
