@@ -62,6 +62,44 @@ public class CSharpBridgeTests
         }
     }
 
+    // A right-click puts the caret on the name and opens the menu at once, so the entry has to be
+    // offered the moment the caret lands there, not a little later.
+    [IdeFact(MinVersion = VisualStudioVersion.VS18, MaxVersion = VisualStudioVersion.VS18, Timeout = 15 * 60), Trait("Category", "Integration"), Trait("RequiresDaml", "true"), Trait("RequiresJava", "true")]
+    public async Task Go_to_Daml_Definition_is_offered_the_moment_the_caret_lands_on_a_generated_type()
+    {
+        var folder = await BuiltSolutionAsync();
+        try
+        {
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+            var view = Ide.OpenFile(Path.Combine(folder, @"Shop\Program.cs"));
+            var snapshot = view.TextBuffer.CurrentSnapshot;
+            var onAsset = new SnapshotPoint(snapshot, snapshot.GetText().IndexOf("new Asset(", StringComparison.Ordinal) + "new As".Length);
+
+            // With the caret resting on the name, the entry comes once the generated C# is indexed.
+            view.Caret.MoveTo(onAsset);
+            var deadline = DateTime.UtcNow + Patience;
+            while (DateTime.UtcNow < deadline && !Ide.DamlCommandIsOffered(view, GoToDamlDefinition))
+            {
+                await Task.Delay(250);
+                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+            }
+            Assert.True(Ide.DamlCommandIsOffered(view, GoToDamlDefinition), $"Go to Daml Definition was never offered on Asset.{Environment.NewLine}{Ide.PaneText("EQ Daml Tools", 4000)}");
+
+            // Elsewhere, where it has no business, and back in one step.
+            view.Caret.MoveTo(new SnapshotPoint(snapshot, 0));
+            await Task.Delay(TimeSpan.FromSeconds(2));
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+            Assert.False(Ide.DamlCommandIsOffered(view, GoToDamlDefinition), "Go to Daml Definition is offered at the start of the file.");
+
+            view.Caret.MoveTo(onAsset);
+            Assert.True(Ide.DamlCommandIsOffered(view, GoToDamlDefinition), "Go to Daml Definition isn't offered right after the caret moved onto Asset, which is when a right-click asks.");
+        }
+        finally
+        {
+            await CloseAsync();
+        }
+    }
+
     // The row above the template counts its uses in the app and opens them in a window; once the
     // Daml changes without a build, the count gives way to saying the C# is out of date.
     [IdeFact(MinVersion = VisualStudioVersion.VS18, MaxVersion = VisualStudioVersion.VS18, Timeout = 15 * 60), Trait("Category", "Integration"), Trait("RequiresDaml", "true"), Trait("RequiresJava", "true")]

@@ -621,6 +621,24 @@ internal static class Ide
         return ErrorHandler.Succeeded(((Microsoft.VisualStudio.OLE.Interop.IOleCommandTarget)adapter).Exec(ref group, (uint)id, 0, IntPtr.Zero, IntPtr.Zero));
     }
 
+    /// <summary>
+    /// Whether <paramref name="view"/> offers a command of the extension right now, asked the way
+    /// a context menu asks before it shows its entries.
+    /// </summary>
+    public static bool DamlCommandIsOffered(IWpfTextView view, int id)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        var adapter = ComponentModel().GetService<IVsEditorAdaptersFactoryService>().GetViewAdapter(view)
+            ?? throw new InvalidOperationException("The view has no adapter.");
+        var group = new Guid(DamlCommandSet);
+        var commands = new[] { new Microsoft.VisualStudio.OLE.Interop.OLECMD { cmdID = (uint)id } };
+        var asked = ((Microsoft.VisualStudio.OLE.Interop.IOleCommandTarget)adapter).QueryStatus(ref group, 1, commands, IntPtr.Zero);
+        const uint Enabled = (uint)(Microsoft.VisualStudio.OLE.Interop.OLECMDF.OLECMDF_SUPPORTED | Microsoft.VisualStudio.OLE.Interop.OLECMDF.OLECMDF_ENABLED);
+        return ErrorHandler.Succeeded(asked)
+            && (commands[0].cmdf & Enabled) == Enabled
+            && (commands[0].cmdf & (uint)Microsoft.VisualStudio.OLE.Interop.OLECMDF.OLECMDF_INVISIBLE) == 0;
+    }
+
     /// <summary>The active document and the text of the line its caret is on.</summary>
     public static (string Path, string Line) ActiveDocumentAndLine()
     {

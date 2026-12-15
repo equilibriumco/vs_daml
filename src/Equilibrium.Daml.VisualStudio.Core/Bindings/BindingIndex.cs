@@ -43,6 +43,12 @@ public sealed class BindingIndex
     public IReadOnlyList<DamlSymbolId> SymbolsOf(string projectKey, string declarationId) =>
         _lookups.Value.ByDeclaration.TryGetValue((projectKey, declarationId), out var symbols) ? symbols : [];
 
+    /// <summary>
+    /// Whether a declaration of any project goes by <paramref name="name"/> in code. A yes is only
+    /// a guess that a use of the name stands for Daml: other things can have the same name.
+    /// </summary>
+    public bool HasDeclarationNamed(string name) => _lookups.Value.Names.Contains(name);
+
     /// <summary>The generations built from the Daml project of <paramref name="sourceManifest"/>, each once.</summary>
     public IReadOnlyList<GenerationProvenance> GenerationsFrom(string sourceManifest) =>
         _lookups.Value.Generations
@@ -143,8 +149,14 @@ public sealed class BindingIndex
                 {
                     Generations.Add(location.Generation);
                 }
+                if (DeclarationNames.SimpleNameOf(location.DeclarationId) is { } name)
+                {
+                    Names.Add(name);
+                }
             }
         }
+
+        public HashSet<string> Names { get; } = new(StringComparer.Ordinal);
 
         public List<GenerationProvenance> Generations { get; } = [];
 

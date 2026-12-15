@@ -2,9 +2,11 @@ using System;
 using System.ComponentModel.Composition;
 using System.Threading;
 using System.Threading.Tasks;
+using Equilibrium.Daml.VisualStudio.Core.Bindings;
 using Equilibrium.Daml.VisualStudio.Core.Concurrency;
 using Equilibrium.Daml.VisualStudio.Core.ScriptResults;
 using Equilibrium.Daml.VisualStudio.Roslyn.Bindings;
+using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Text;
 using Microsoft.VisualStudio.Shell;
 using Microsoft.VisualStudio.Text;
@@ -36,8 +38,10 @@ internal sealed class DamlCaretBindingsListener : IWpfTextViewCreationListener
 
 /// <summary>
 /// Whether the name at a C# editor's caret stands for Daml, looked up a moment after the caret
-/// stops moving, so a context menu can tell at once whether to offer going there. It is looked up
-/// again when the bindings index changes, since a lookup before the index was read finds nothing.
+/// stops moving, so a context menu can tell at once whether to offer going there. A menu opened
+/// before that, as by a right-click on the name, goes by whether generated code declares the
+/// name at all. It is looked up again when the bindings index changes, since a lookup before
+/// the index was read finds nothing.
 /// The answer always belongs to a caret position, and only the latest lookup's counts; the command
 /// itself looks again before it goes.
 /// </summary>
@@ -73,9 +77,31 @@ internal sealed class DamlCaretBindings : IDisposable
         {
             ThreadHelper.ThrowIfNotOnUIThread();
             var caret = _view.Caret.Position.BufferPosition;
-            return _answers.Current is { Found: { } found } answer && answer.Snapshot == caret.Snapshot
-                && found.Span.Start <= caret.Position && caret.Position <= found.Span.End;
+            if (_answers.Current is { } answer && answer.Snapshot == caret.Snapshot)
+            {
+                if (answer.Found is { } found && found.Span.Start <= caret.Position && caret.Position <= found.Span.End)
+                {
+                    return true;
+                }
+                if (answer.Position == caret.Position)
+                {
+                    return false;
+                }
+            }
+            // Not looked up yet: the caret has only just landed, as under a right-click, which
+            // opens the menu at once. Until the answer is in, a name that generated code declares
+            // counts; the command looks properly before it goes anywhere.
+            return MayStandForDaml(caret);
         }
+    }
+
+    private bool MayStandForDaml(SnapshotPoint caret)
+    {
+        var line = caret.GetContainingLine();
+        return DeclarationNames.IdentifierAt(line.GetText(), caret.Position - line.Start.Position) is { } name
+            && Workspace.TryGetWorkspace(caret.Snapshot.TextBuffer.AsTextContainer(), out var workspace)
+            && _service.IndexOf(workspace) is { } index
+            && index.HasDeclarationNamed(name);
     }
 
     private void OnCaretMoved(object sender, CaretPositionChangedEventArgs e) => LookAt(e.NewPosition.BufferPosition);
@@ -117,9 +143,9 @@ internal sealed class DamlCaretBindings : IDisposable
             await TaskScheduler.Default;
             var document = point.Snapshot.GetOpenDocumentInCurrentContextWithChanges();
             var found = document is null ? null : await _service.FindAsync(document, point.Position, CancellationToken.None);
-            _answers.TryPublish(generation, new Answer(point.Snapshot, found?.Found));
+            _answers.TryPublish(generation, new Answer(point.Snapshot, point.Position, found?.Found));
         }).FileAndForget("daml/bindings/caret");
     }
 
-    private sealed record Answer(ITextSnapshot Snapshot, BindingsAtPosition? Found);
+    private sealed record Answer(ITextSnapshot Snapshot, int Position, BindingsAtPosition? Found);
 }

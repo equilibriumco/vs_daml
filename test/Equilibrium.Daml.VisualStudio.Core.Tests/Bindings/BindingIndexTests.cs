@@ -51,6 +51,41 @@ public class BindingIndexTests
             .ShouldBe($"1 C# declaration from Contracts-9de80d6cfe50bada (package {Generation.MainPackageId.Substring(0, 8)})");
     }
 
+    // What a context menu goes by when it opens before the compiler could be asked about the name.
+    [Fact, Trait("Category", "Unit")]
+    public void The_index_knows_the_names_its_declarations_go_by_in_code()
+    {
+        var index = WithAsset(BindingIndex.Empty, App);
+
+        (index.HasDeclarationNamed("Asset"), index.HasDeclarationNamed("ChoiceGive")).ShouldBe((true, true));
+        (index.HasDeclarationNamed("asset"), index.HasDeclarationNamed("Kinds"), index.HasDeclarationNamed("Note")).ShouldBe((false, false, false));
+        BindingIndex.Empty.HasDeclarationNamed("Asset").ShouldBeFalse();
+    }
+
+    [Theory, Trait("Category", "Unit")]
+    [InlineData("T:Fixture.Kinds.Asset.Asset", "Asset")]
+    [InlineData("P:Fixture.Kinds.Asset.Asset.ChoiceGive", "ChoiceGive")]
+    [InlineData("T:Fixture.Kinds.Pair`2", "Pair")]
+    [InlineData("M:Fixture.Kinds.Asset.Asset.Give(System.String,Daml.Runtime.Data.Party)", "Give")]
+    [InlineData("F:Fixture.Kinds.Colour.Red", "Red")]
+    [InlineData("T:Global", "Global")]
+    [InlineData("M:Fixture.Kinds.Asset.Asset.#ctor(System.String)", null)]
+    public void A_declaration_goes_by_the_last_name_of_its_ID(string declarationId, string? name) =>
+        DeclarationNames.SimpleNameOf(declarationId).ShouldBe(name);
+
+    [Theory, Trait("Category", "Unit")]
+    [InlineData("var gold = new Instrument(owner);", 15, "Instrument")]
+    [InlineData("var gold = new Instrument(owner);", 25, "Instrument")]
+    [InlineData("var gold = new Instrument(owner);", 26, "owner")]
+    [InlineData("var gold = new Instrument(owner);", 0, "var")]
+    [InlineData("x = a_b1 + 2;", 5, "a_b1")]
+    [InlineData("var gold = new Instrument(owner);", 10, null)]
+    [InlineData("x = 42;", 5, null)]
+    [InlineData("", 0, null)]
+    [InlineData("abc", 7, null)]
+    public void The_identifier_at_a_caret_is_the_one_it_is_in_or_right_after(string text, int position, string? identifier) =>
+        DeclarationNames.IdentifierAt(text, position).ShouldBe(identifier);
+
     [Fact, Trait("Category", "Unit")]
     public void An_empty_index_knows_nothing()
     {
