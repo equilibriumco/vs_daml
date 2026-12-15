@@ -4,6 +4,9 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
 using Microsoft.VisualStudio;
 using Microsoft.VisualStudio.Shell;
 using Microsoft.VisualStudio.Shell.Interop;
@@ -41,6 +44,42 @@ public class ScriptResultsTests
             await ShowResultsOfAsync(view, "setup");
 
             Assert.True(await ResultsWindow.WaitForAsync("Script: setup") is not null, "No results window titled 'Script: setup' opened. " + await DiagnosticsAsync(view));
+        }
+        finally
+        {
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+            ResultsWindow.CloseAll();
+            Ide.CloseAllDocuments();
+            await Ide.CloseFolderAsync();
+        }
+    }
+
+    // Visual Studio draws a server's code lenses by itself since 18.14, in the room above the line
+    // that the extension's own row takes. The script keeps one row, not two drawn over each other.
+    [IdeFact(MinVersion = VisualStudioVersion.VS18, MaxVersion = VisualStudioVersion.VS18, Timeout = 6 * 60), Trait("Category", "Integration"), Trait("RequiresDaml", "true")]
+    public async Task The_script_has_one_results_row_and_none_from_Visual_Studio()
+    {
+        await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+        ResultsWindow.CloseAll();
+        var folder = Ide.CopySample("single-package");
+        Ide.OpenFolder(folder);
+        try
+        {
+            var view = await OpenWithRowsAsync(Path.Combine(folder, "daml", "Main.daml"), expectedRows: 1);
+
+            // Visual Studio asks for its lenses on its own time; a second row shows within seconds.
+            var drawn = new List<string>();
+            var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(15);
+            do
+            {
+                await Task.Delay(500);
+                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+                drawn = TextsIn(view.VisualElement).Where(t => t.Contains("Script results")).ToList();
+            }
+            while (drawn.Count < 2 && DateTime.UtcNow < deadline);
+
+            _output.WriteLine($"Texts in the editor: {string.Join(" | ", TextsIn(view.VisualElement))}");
+            Assert.True(drawn.Count == 1, $"'Script results' is drawn {drawn.Count} times in the editor: {string.Join(" | ", drawn)}");
         }
         finally
         {
@@ -446,6 +485,29 @@ public class ScriptResultsTests
         }
         Assert.Fail($"Only {view.GetAdornmentLayer(LensLayer).Elements.Count} of {expectedRows} lens rows appeared in {Path.GetFileName(path)} within {Patience.TotalSeconds:0} s of the server being ready.");
         return view;
+    }
+
+    // Every piece of text drawn inside the element, whoever drew it; the editor's own text is not
+    // among them, it is drawn as lines rather than text blocks.
+    private static List<string> TextsIn(DependencyObject root)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        var texts = new List<string>();
+        var pending = new Stack<DependencyObject>();
+        pending.Push(root);
+        while (pending.Count > 0)
+        {
+            var element = pending.Pop();
+            if (element is TextBlock block)
+            {
+                texts.Add(new System.Windows.Documents.TextRange(block.ContentStart, block.ContentEnd).Text);
+            }
+            for (var i = 0; i < VisualTreeHelper.GetChildrenCount(element); i++)
+            {
+                pending.Push(VisualTreeHelper.GetChild(element, i));
+            }
+        }
+        return texts;
     }
 
     // The menu command, with the caret in the script's body.
