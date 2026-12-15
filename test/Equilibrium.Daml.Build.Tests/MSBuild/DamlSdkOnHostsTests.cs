@@ -212,7 +212,8 @@ public sealed class DamlSdkOnHostsTests : IDisposable
         _dpm.ReadCalls().ShouldBeEmpty();
     }
 
-    // The package's own outputs go; the rest of its .daml folder, dpm's caches among it, stays.
+    // The package's own outputs go, and the package database damlc sets up again; the rest of its
+    // .daml folder stays.
     [SkippableTheory, Trait("Category", "MSBuild"), Trait("Backend", "Fake")]
     [InlineData(MSBuildHost.MSBuildExe)]
     [InlineData(MSBuildHost.Dotnet)]
@@ -220,7 +221,8 @@ public sealed class DamlSdkOnHostsTests : IDisposable
     {
         Scenario(CreatesTheDar());
         var project = DamlProject();
-        var cache = _sandbox.Write(@"contracts\.daml\package-database\3.8.0\cached.dalf", "kept");
+        var database = _sandbox.Write(@"contracts\.daml\package-database\metadata.json", "{}");
+        var cache = _sandbox.Write(@"contracts\.daml\dependencies\2.3\cached.dalf", "kept");
 
         var dar = $@"{Package}\.daml\dist\contracts-1.2.0.dar";
         var record = $@"{Package}\obj\daml.build.state";
@@ -231,6 +233,7 @@ public sealed class DamlSdkOnHostsTests : IDisposable
         var clean = Build(host, project, target: "Clean");
         File.Exists(dar).ShouldBeFalse(clean.Log);
         File.Exists(record).ShouldBeFalse(clean.Log);
+        Directory.Exists(Path.GetDirectoryName(database)).ShouldBeFalse(clean.Log);
         var after = Build(host, project);
 
         (build.ExitCode, clean.ExitCode, after.ExitCode).ShouldBe((0, 0, 0), build.Log + clean.Log + after.Log);

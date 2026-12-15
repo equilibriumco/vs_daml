@@ -241,6 +241,29 @@ public sealed record PackageBuildState(string Fingerprint, string SourceFingerpr
         }
     }
 
+    /// <summary>Where damlc sets up the dependencies of the package in <paramref name="packageRoot"/>.</summary>
+    public static string PackageDatabaseOf(string packageRoot) =>
+        Path.Combine(packageRoot ?? throw new ArgumentNullException(nameof(packageRoot)), ".daml", "package-database");
+
+    /// <summary>
+    /// Removes the package database damlc set up for the package; the next build sets it up again.
+    /// damlc trusts the database's metadata without looking at what is in it, so one left half set
+    /// up (a compiler stopped midway) fails every build until it is gone. The metadata goes first:
+    /// whatever of the rest can't be deleted, damlc no longer takes the database for complete.
+    /// </summary>
+    /// <exception cref="IOException">Something in it couldn't be deleted.</exception>
+    /// <exception cref="UnauthorizedAccessException">Something in it couldn't be deleted.</exception>
+    public static void RemovePackageDatabase(string packageRoot)
+    {
+        var folder = LongPaths.Safe(PackageDatabaseOf(packageRoot));
+        if (!Directory.Exists(folder))
+        {
+            return;
+        }
+        File.Delete(Path.Combine(folder, "metadata.json"));
+        Directory.Delete(folder, recursive: true);
+    }
+
     private static bool RecordedDarIsThere(Dictionary<string, string> recorded, string darPath)
     {
         if (!Value(recorded, "dar", darPath) || !LongPaths.FileExists(darPath))

@@ -138,7 +138,8 @@
         LockTimeoutSeconds="$(EqDamlLockTimeoutSeconds)" />
   </Target>
 
-  <!-- The package's own outputs only: its DAR and the build's record, never a dpm cache. -->
+  <!-- The package's own outputs only: its DAR, the build's record and the package database damlc
+       sets up again on the next build; never a dpm cache. -->
   <Target Name="EqDamlClean" DependsOnTargets="EqDamlResolveManifest">
     <DamlCleanPackage
         ManifestPath="$(EqDamlManifestPath)"

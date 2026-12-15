@@ -92,6 +92,48 @@ public sealed class DamlPackageOutputTasksTests : IDisposable
         File.Exists(Path.Combine(_root, @"daml\Main.daml")).ShouldBeTrue();
     }
 
+    private string PackageDatabase => Path.Combine(_root, @".daml\package-database");
+
+    private void SetUpPackageDatabase()
+    {
+        Directory.CreateDirectory(Path.Combine(PackageDatabase, @"2.3\package.conf.d"));
+        File.WriteAllText(Path.Combine(PackageDatabase, "metadata.json"), "{}");
+        File.WriteAllText(Path.Combine(PackageDatabase, @"2.3\package.conf.d\daml-script.conf"), "name: daml-script");
+        Directory.CreateDirectory(Path.Combine(_root, @".daml\dependencies\2.3"));
+        File.WriteAllText(Path.Combine(_root, @".daml\dependencies\2.3\daml-script.dalf"), "dalf");
+    }
+
+    // damlc goes by the database's metadata and never looks whether the packages are still there,
+    // so a database left half set up fails every build until it is gone. damlc sets it up again.
+    [Fact, Trait("Category", "Unit")]
+    public void Clean_removes_the_package_database_and_leaves_the_extracted_dependencies()
+    {
+        Built();
+        SetUpPackageDatabase();
+
+        new DamlCleanPackage { BuildEngine = _engine, ManifestPath = Manifest, DarPath = Dar, StatePath = State }.Execute().ShouldBeTrue();
+
+        Directory.Exists(PackageDatabase).ShouldBeFalse();
+        File.Exists(Path.Combine(_root, @".daml\dependencies\2.3\daml-script.dalf")).ShouldBeTrue();
+        (_engine.Errors.Count, _engine.Warnings.Count).ShouldBe((0, 0));
+    }
+
+    // A language server may be reading the database: the DAR still goes, and the build goes on.
+    [Fact, Trait("Category", "Unit")]
+    public void A_package_database_in_use_is_a_warning_and_the_DAR_is_still_removed()
+    {
+        Built();
+        SetUpPackageDatabase();
+        using (new FileStream(Path.Combine(PackageDatabase, "metadata.json"), FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            new DamlCleanPackage { BuildEngine = _engine, ManifestPath = Manifest, DarPath = Dar, StatePath = State }.Execute().ShouldBeTrue();
+        }
+
+        (File.Exists(Dar), File.Exists(State)).ShouldBe((false, false));
+        _engine.Warnings.ShouldHaveSingleItem().Message.ShouldNotBeNull().ShouldContain(PackageDatabase);
+        _engine.Errors.ShouldBeEmpty();
+    }
+
     // Every configuration builds the package in its one .daml folder; clean waits for them like they wait for each other.
     [Fact, Trait("Category", "Unit")]
     public void Clean_of_a_package_another_build_holds_too_long_is_EQD0105_and_removes_nothing()

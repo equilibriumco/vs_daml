@@ -14,8 +14,8 @@ namespace Equilibrium.Daml.Build.Tasks;
 
 /// <summary>
 /// Clean for a Daml project: removes the package's own outputs, its DAR and the record of what it
-/// was built from, under the lock every build of the package takes. dpm's caches, and anything
-/// else in the package's .daml folder, stay.
+/// was built from, and the package database damlc set up for it, under the lock every build of
+/// the package takes. dpm's caches, and anything else in the package's .daml folder, stay.
 /// </summary>
 public sealed class DamlCleanPackage : Task, ICancelableTask
 {
@@ -78,6 +78,16 @@ public sealed class DamlCleanPackage : Task, ICancelableTask
             using (FileLock.Acquire(LockNames.Package(LockNames.Root(Environment.GetEnvironmentVariable), package), timeout, waiting.Token))
             {
                 PackageBuildState.RemoveOutputs(Path.GetFullPath(StatePath), Path.GetFullPath(DarPath));
+                try
+                {
+                    PackageBuildState.RemovePackageDatabase(package);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    // Something still reads it, a language server for one. The DAR is gone, which is what Clean promises.
+                    Log.LogWarning(null, null, null, manifest, 0, 0, 0, 0,
+                        $"{PackageBuildState.PackageDatabaseOf(package)} couldn't be removed ({ex.Message}); the next build uses what is left of it.");
+                }
             }
         }
         catch (TimeoutException)

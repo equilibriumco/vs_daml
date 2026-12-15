@@ -13,7 +13,8 @@ location, and hand the DAR to the projects that reference it.
 - **Build** runs `dpm build` only when `daml.yaml`, the sources, dependency DARs or the DPM configuration
   changed. Errors use codes `EQD0001` (error) and `EQD0002` (warning).
 - **Test**: `dotnet build -t:EqDamlTest` runs every Daml Script with `dpm test`.
-- **Clean** deletes the DAR and its build record.
+- **Clean** deletes the DAR, its build record and the package database damlc set up in
+  `.daml\package-database`; the next build sets the database up again.
 
 Requires dpm 1.0.22 or later with Daml SDK 3.8.x or 3.7.x, and MSBuild 18 (Visual Studio 2026) or the
 .NET 10 SDK. Generate C# from the DAR with `Equilibrium.Daml.Build.CSharp`; create projects with
