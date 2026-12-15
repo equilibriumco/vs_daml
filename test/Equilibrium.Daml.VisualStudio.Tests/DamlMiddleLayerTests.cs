@@ -108,6 +108,24 @@ public class DamlMiddleLayerTests
 
         result.ShouldBeSameAs(answer);
     }
+
+    // Visual Studio draws the lenses it is given in the same room above the line as the
+    // extension's own rows, one over the other. The extension asks the server itself.
+    [Fact, Trait("Category", "Editor")]
+    public async Task Visual_Studio_gets_no_code_lenses_and_the_server_is_not_asked_for_it()
+    {
+        var asked = false;
+
+        var result = await Layer().HandleRequestAsync("textDocument/codeLens", JObject.FromObject(new { textDocument = new { uri = Inside } }), p =>
+        {
+            asked = true;
+            return Task.FromResult<JToken?>(new JArray(new JObject { ["command"] = new JObject { ["title"] = "Script results" } }));
+        });
+
+        asked.ShouldBeFalse();
+        result.ShouldBeOfType<JArray>().ShouldBeEmpty();
+    }
+
     [Theory, Trait("Category", "Editor")]
     [InlineData("textDocument/hover")]
     [InlineData("textDocument/definition")]

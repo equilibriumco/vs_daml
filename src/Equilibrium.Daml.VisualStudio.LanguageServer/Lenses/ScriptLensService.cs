@@ -21,8 +21,9 @@ public sealed class ScriptLensSettings
 }
 
 /// <summary>
-/// Keeps the "Script results" lenses of open Daml documents. Visual Studio never asks the server
-/// for code lenses, so this asks itself, over the session's connection, a moment after a
+/// Keeps the "Script results" lenses of open Daml documents. Visual Studio doesn't get the
+/// server's code lenses (older versions never asked, and newer ones would draw them over the
+/// extension's rows), so this asks itself, over the session's connection, a moment after a
 /// document was opened or saved or got new diagnostics (each of which can move or add scripts).
 /// A newer request for a document cancels the older one. A request that fails or times out
 /// leaves the document without lenses until its next change; a reply from a session that has

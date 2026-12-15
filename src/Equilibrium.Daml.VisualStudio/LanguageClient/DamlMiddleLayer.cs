@@ -11,14 +11,16 @@ namespace Equilibrium.Daml.VisualStudio.LanguageClient;
 /// <summary>
 /// Sits between VS and the server for everything after <c>initialize</c>. It keeps messages
 /// about documents outside the workspace from reaching damlc (notifications are dropped,
-/// requests get an empty answer), drops configuration changes damlc has no handler for, and, at
-/// Debug level, logs what VS calls and how long it takes.
+/// requests get an empty answer), drops configuration changes damlc has no handler for, answers
+/// VS's own requests for code lenses with none, and, at Debug level, logs what VS calls and how
+/// long it takes.
 /// Message content is fixed up on the byte stream instead, because <c>initialize</c> never
 /// reaches a middle layer.
 /// </summary>
 internal sealed class DamlMiddleLayer : ILanguageClientMiddleLayer2<JToken>
 {
     private const string DidChangeConfiguration = "workspace/didChangeConfiguration";
+    private const string CodeLens = "textDocument/codeLens";
 
     private readonly IDamlLogger _logger;
     private readonly Func<string?, bool> _isServed;
@@ -64,6 +66,13 @@ internal sealed class DamlMiddleLayer : ILanguageClientMiddleLayer2<JToken>
         if (!Served(methodParam))
         {
             return null;
+        }
+        // Visual Studio draws the lenses a server gives it by itself (it didn't before 18.14),
+        // in the room above the line where the extension draws its own rows from the same
+        // lenses. It gets none; the extension's own request doesn't come through here.
+        if (methodName == CodeLens)
+        {
+            return new JArray();
         }
         var clock = Stopwatch.StartNew();
         try
