@@ -100,6 +100,39 @@ public class CSharpBridgeTests
         }
     }
 
+    // Generating C# makes a work folder with a daml.yaml of its own under the app and removes it
+    // again. The server, running meanwhile, must not hear of it: damlc 3.8 exits when it does.
+    [IdeFact(MinVersion = VisualStudioVersion.VS18, MaxVersion = VisualStudioVersion.VS18, Timeout = 15 * 60), Trait("Category", "Integration"), Trait("RequiresDaml", "true"), Trait("RequiresJava", "true")]
+    public async Task The_language_server_keeps_running_through_a_build_that_generates_CSharp()
+    {
+        const string ServerPane = "EQ Daml Tools: Language Server";
+        var folder = await Ide.NewSolutionFromTemplateAsync("daml-dotnet-app", "Shop");
+        await Ide.OpenSolutionAsync(Path.Combine(folder, "Shop.slnx"));
+        try
+        {
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+            Ide.OpenFile(Path.Combine(folder, @"Shop.Contracts\daml\Main.daml"));
+            await Ide.WaitForServerAsync(ready: true, Patience);
+
+            var failed = await Ide.BuildSolutionAsync(BuildTimeout);
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+            Assert.True(failed == 0, "The build failed." + Environment.NewLine + Ide.BuildReport());
+            Assert.True(Directory.Exists(Path.Combine(folder, @"Shop\obj")), "The app has no obj folder, so nothing was generated.");
+
+            // Visual Studio reports the files of the work folder a moment after the generator ends.
+            await Task.Delay(TimeSpan.FromSeconds(10));
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+            var pane = Ide.PaneText(ServerPane, 400000);
+            var exit = pane.IndexOf("exited with code", StringComparison.Ordinal);
+            Assert.True(exit < 0, "The language server exited during the build:" + Environment.NewLine
+                + (exit < 0 ? "" : pane.Substring(Math.Max(0, exit - 1500), Math.Min(pane.Length - Math.Max(0, exit - 1500), 3000))));
+        }
+        finally
+        {
+            await CloseAsync();
+        }
+    }
+
     private static async Task<string> BuiltSolutionAsync()
     {
         var folder = await Ide.NewSolutionFromTemplateAsync("daml-dotnet-app", "Shop");
