@@ -94,9 +94,9 @@
     <!-- In-IDE test harness ([IdeFact]). Only on the vssdk feed (see nuget.config) and only as
          daily prereleases: the original repo was archived and the code now builds from
          dotnet/roslyn. Pin a build at least two weeks old; the middle number of the suffix is
-         the build date (YY*1000 + MM*50 + DD), so 26577 = 2026-11-27. Several minor lines get
+         the build date (YY*1000 + MM*50 + DD), so 26601 = 2026-12-01. Several minor lines get
          builds side by side; take the one that was newest at that date, not a line's first build. -->
-    <PackageVersion Include="Microsoft.VisualStudio.Extensibility.Testing.Xunit" Version="5.15.0-1.26577.2" />
+    <PackageVersion Include="Microsoft.VisualStudio.Extensibility.Testing.Xunit" Version="5.15.0-1.26601.4" />
     <PackageVersion Include="BenchmarkDotNet" Version="0.15.8" />
   </ItemGroup>
 
