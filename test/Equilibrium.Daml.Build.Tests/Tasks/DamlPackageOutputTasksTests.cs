@@ -103,8 +103,8 @@ public sealed class DamlPackageOutputTasksTests : IDisposable
         File.WriteAllText(Path.Combine(_root, @".daml\dependencies\2.3\daml-script.dalf"), "dalf");
     }
 
-    // damlc goes by the database's metadata and never looks whether the packages are still there,
-    // so a database left half set up fails every build until it is gone. damlc sets it up again.
+    // damlc can go on using a database that has lost its packages, and builds then fail until it
+    // is gone. damlc sets it up again.
     [Fact, Trait("Category", "Unit")]
     public void Clean_removes_the_package_database_and_leaves_the_extracted_dependencies()
     {

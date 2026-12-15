@@ -253,7 +253,7 @@ full file contents.
 | Bar: "… keeps crashing and was stopped." | More than five crashes in three minutes. Check the *EQ Daml Tools: Language Server* pane, fix the cause, click **Restart**. |
 | Bar: "… stopped responding and was restarted." | No answer for two minutes. Report it if it repeats. |
 | Colors but no errors or hover | The file is outside the open workspace. |
-| `EQD0001` "cannot satisfy --package …" for a dependency that `daml.yaml` lists | damlc's package database in the package's `.daml\package-database` was left half set up, for example by a compiler stopped midway, and damlc still takes it for complete. **Clean** the project (or delete that folder) and build again. |
+| `EQD0001` "cannot satisfy --package …" for a dependency that `daml.yaml` lists | damlc's package database in the package's `.daml\package-database` has lost its packages and damlc goes on using it. **Clean** the project (or delete that folder) and build again. |
 | CS0246 on generated types although the build succeeds | Visual Studio evaluated the project before the first generation, or before the package was restored. The extension has it evaluated again after each build that changes the generated files; build once more. If it persists, right-click the project > **Unload Project**, then **Reload Project**. |
 | No errors, hover or lenses in a `.daml` file that was open when Visual Studio started | Visual Studio 18.14 can skip a Daml file it opens in its first seconds. The extension asks it to load the language client about three seconds after it comes up; if nothing happens, open another `.daml` file. |
 | Errors listed twice | Live errors from the server and build errors from the last build. Build again or edit the file. |

@@ -247,9 +247,9 @@ public sealed record PackageBuildState(string Fingerprint, string SourceFingerpr
 
     /// <summary>
     /// Removes the package database damlc set up for the package; the next build sets it up again.
-    /// damlc trusts the database's metadata without looking at what is in it, so one left half set
-    /// up (a compiler stopped midway) fails every build until it is gone. The metadata goes first:
-    /// whatever of the rest can't be deleted, damlc no longer takes the database for complete.
+    /// damlc can go on using a database that has lost its packages (seen with one whose metadata
+    /// was in place and nothing else), and builds then fail until it is gone. The metadata goes
+    /// first, so that whatever of the rest can't be deleted isn't taken for a complete database.
     /// </summary>
     /// <exception cref="IOException">Something in it couldn't be deleted.</exception>
     /// <exception cref="UnauthorizedAccessException">Something in it couldn't be deleted.</exception>
