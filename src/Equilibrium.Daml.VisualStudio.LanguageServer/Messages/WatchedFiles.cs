@@ -5,6 +5,8 @@ using System.Linq;
 using Equilibrium.Daml.Build.Core.Codegen;
 using Equilibrium.Daml.Build.Core.FileSystem;
 using Equilibrium.Daml.Build.Core.Manifests;
+using Equilibrium.Daml.VisualStudio.LanguageServer.Protocol;
+using Newtonsoft.Json.Linq;
 
 namespace Equilibrium.Daml.VisualStudio.LanguageServer.Messages;
 
@@ -88,6 +90,43 @@ internal static class WatchedFiles
         }
         return events;
     }
+
+    /// <summary>
+    /// What the server gets of a <c>workspace/didChangeWatchedFiles</c> Visual Studio sends: all
+    /// of it but the changes inside the C# generator's work folder, or null when nothing is left.
+    /// Each generator run writes a daml.yaml and a copy of the DAR to a folder of its own and
+    /// removes them when it ends; damlc stops altogether when told of a daml.yaml that is gone
+    /// again by the time it looks.
+    /// </summary>
+    public static JToken? ForServer(JToken parameters)
+    {
+        if (parameters is null)
+        {
+            throw new ArgumentNullException(nameof(parameters));
+        }
+        if ((parameters as JObject)?["changes"] is not JArray changes)
+        {
+            return parameters;
+        }
+        var kept = changes.Where(change => !IsInGeneratorWork(change)).ToList();
+        if (kept.Count == changes.Count)
+        {
+            return parameters;
+        }
+        if (kept.Count == 0)
+        {
+            return null;
+        }
+        // A copy: the message as Visual Studio made it stays as it was.
+        var filtered = (JObject)parameters.DeepClone();
+        filtered["changes"] = new JArray(kept.Select(change => change.DeepClone()));
+        return filtered;
+    }
+
+    private static bool IsInGeneratorWork(JToken change) =>
+        (change as JObject)?["uri"] is JValue { Type: JTokenType.String } uri
+        && LspUri.ToLocalPath((string?)uri) is { } path
+        && path.IndexOf($@"\{GenerationPublisher.WorkFolderName}\", StringComparison.OrdinalIgnoreCase) >= 0;
 
     private static bool IsDamlSource(string path) =>
         Path.GetExtension(path).Equals(".daml", StringComparison.OrdinalIgnoreCase)

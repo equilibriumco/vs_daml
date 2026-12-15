@@ -92,7 +92,7 @@ internal sealed class DamlLanguageClient : ILanguageClient, ILanguageClientCusto
         _settings.Changed += OnSettingsChanged;
         // Library sources sit under paths longer than Visual Studio opens; F12 goes to short copies.
         var libraryPaths = new LongPathRedirector(ExtensionFolders.LibraryCopies, new LibraryCopier());
-        MiddleLayer = new DamlMiddleLayer(logger, _host.IsServed, libraryPaths.Redirect, libraryPaths.OriginalDocument);
+        MiddleLayer = new DamlMiddleLayer(logger, _host.IsServed, libraryPaths.Redirect, libraryPaths.OriginalDocument, LanguageServerHost.WatchedFilesForServer);
         var installs = new SdkInstallProgressTracker(
             new TaskStatusCenterPresenter(_joinableTaskFactory, logger),
             id => _host.Channel.CancelSdkInstallAsync(id),

@@ -17,6 +17,7 @@ using Equilibrium.Daml.VisualStudio.LanguageServer.Lenses;
 using Equilibrium.Daml.VisualStudio.LanguageServer.Messages;
 using Equilibrium.Daml.VisualStudio.LanguageServer.Protocol;
 using Equilibrium.Daml.VisualStudio.LanguageServer.Supervision;
+using Newtonsoft.Json.Linq;
 using StreamJsonRpc;
 
 namespace Equilibrium.Daml.VisualStudio.LanguageServer.Hosting;
@@ -330,6 +331,14 @@ public sealed class LanguageServerHost : IDisposable
         }
         return workspace is not null && workspace.Contains(path);
     }
+
+    /// <summary>
+    /// What the server gets of a <c>workspace/didChangeWatchedFiles</c> Visual Studio sends: the
+    /// message without the changes inside the C# generator's work folder, or null when nothing
+    /// is left. damlc stops altogether when told of a daml.yaml there that the generator has
+    /// already removed again.
+    /// </summary>
+    public static JToken? WatchedFilesForServer(JToken parameters) => WatchedFiles.ForServer(parameters);
 
     /// <summary>VS handed over the JSON-RPC connection of the session it just activated.</summary>
     public void AttachRpc(JsonRpc rpc)

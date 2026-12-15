@@ -81,6 +81,24 @@ public class DamlMiddleLayerTests
         sent.ShouldBeFalse();
     }
 
+    // Visual Studio reports every daml.yaml, DAR and Daml source that changes under the folder,
+    // the C# generator's short-lived work files among them; the server gets what the filter leaves.
+    [Fact, Trait("Category", "Editor")]
+    public async Task File_changes_from_Visual_Studio_reach_the_server_through_the_filter()
+    {
+        var all = new JObject { ["changes"] = new JArray("workspace", "work") };
+        var kept = new JObject { ["changes"] = new JArray("workspace") };
+        var nothing = new JObject { ["changes"] = new JArray("work") };
+        var layer = new DamlMiddleLayer(NullDamlLogger.Instance, _ => true, watchedFiles: parameters => ReferenceEquals(parameters, all) ? kept : null);
+        var sent = new List<JToken>();
+
+        layer.CanHandle("workspace/didChangeWatchedFiles").ShouldBeTrue();
+        await layer.HandleNotificationAsync("workspace/didChangeWatchedFiles", all, p => { sent.Add(p); return Task.CompletedTask; });
+        await layer.HandleNotificationAsync("workspace/didChangeWatchedFiles", nothing, p => { sent.Add(p); return Task.CompletedTask; });
+
+        sent.ShouldHaveSingleItem().ShouldBeSameAs(kept);
+    }
+
     // Library sources live under paths too long for Visual Studio; their answers are redirected.
     [Theory, Trait("Category", "Editor")]
     [InlineData("textDocument/definition", true)]

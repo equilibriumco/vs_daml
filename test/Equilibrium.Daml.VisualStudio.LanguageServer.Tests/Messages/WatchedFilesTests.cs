@@ -1,6 +1,7 @@
 using System.Linq;
 using Equilibrium.Daml.Build.Core.Manifests;
 using Equilibrium.Daml.VisualStudio.LanguageServer.Messages;
+using Newtonsoft.Json.Linq;
 using Shouldly;
 using Xunit;
 
@@ -37,6 +38,45 @@ public class WatchedFilesTests
     public void Build_output_and_other_files_report_nothing(string from, string to)
     {
         WatchedFiles.ForRename(from, to).ShouldBeEmpty();
+    }
+
+    private const string Work = "file:///C:/repo/App/obj/Debug/net10.0/Daml/.daml-work/9de80d6cfe50bada.run";
+
+    private static JObject Changes(params string[] uris) =>
+        new() { ["changes"] = new JArray(uris.Select(uri => new JObject { ["uri"] = uri, ["type"] = 2 })) };
+
+    private static string[] Uris(JToken? parameters) =>
+        parameters is null ? [] : [.. ((JArray)parameters["changes"]!).Select(change => (string)change["uri"]!)];
+
+    // Each generator run writes a daml.yaml and a copy of the DAR to its own folder and removes
+    // them when it ends. damlc 3.8 stops altogether when told of a daml.yaml that is gone again.
+    [Fact, Trait("Category", "Unit")]
+    public void Changes_in_the_generators_work_folder_are_kept_from_the_server()
+    {
+        var parameters = Changes("file:///C:/repo/daml/daml.yaml", Work + "/daml.yaml", "file:///C:/repo/daml/.daml/dist/contracts-0.1.0.dar", Work + "/input.dar");
+
+        var kept = WatchedFiles.ForServer(parameters);
+
+        Uris(kept).ShouldBe(["file:///C:/repo/daml/daml.yaml", "file:///C:/repo/daml/.daml/dist/contracts-0.1.0.dar"]);
+        Uris(parameters).Length.ShouldBe(4, "what Visual Studio sent is its own");
+    }
+
+    [Theory, Trait("Category", "Unit")]
+    [InlineData("file:///C:/repo/App/obj/Debug/net10.0/Daml/.daml-work/9de80d6cfe50bada.run/daml.yaml")]
+    [InlineData("file:///c%3A/repo/App/obj/Debug/net10.0/Daml/.DAML-WORK/9de80d6cfe50bada.run/daml.yaml")]
+    public void With_nothing_but_the_work_folder_there_is_nothing_to_send(string uri)
+    {
+        WatchedFiles.ForServer(Changes(uri, Work + "/input.dar")).ShouldBeNull();
+    }
+
+    [Fact, Trait("Category", "Unit")]
+    public void Other_changes_go_to_the_server_as_they_came()
+    {
+        var workspace = Changes("file:///C:/repo/daml/daml.yaml", "file:///C:/repo/daml/Main.daml", "untitled:Untitled-1");
+        var unknown = new JObject { ["something"] = "else" };
+
+        WatchedFiles.ForServer(workspace).ShouldBeSameAs(workspace);
+        WatchedFiles.ForServer(unknown).ShouldBeSameAs(unknown);
     }
 
     private static DamlPackageManifest Package(string root, string[]? dependencies = null, string[]? dataDependencies = null) => new()
