@@ -19,6 +19,16 @@
 // checks only the undo). Those cases are counted, and must still produce a tree.
 //
 //   node grammar/scripts/edit-properties.mjs [--cases N] [--seed S]    exit code 1 on a mismatch
+//
+// With --through-errors every case goes through a text with errors, which is where an editor
+// spends its time: one to three random edits that leave the file broken, then the way back, once
+// by undoing them one by one and once by typing the touched lines again. Both must give the tree
+// of the original file. The failures are grouped by the node that was expected and the one found
+// in its place.
+//
+//   node grammar/scripts/edit-properties.mjs --through-errors [--cases N] [--seed S]
+// Failure examples print a --replay command to run from the repository root. Its base64url
+// payload keeps paths, quotes and multiline edits out of shell syntax.
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -54,9 +64,13 @@ export function applyEdits(text, edits) {
 
 const utf8Length = text => Buffer.byteLength(text, 'utf8');
 
+// Where the line holding `position` starts. At position 0 there is nothing before to search:
+// lastIndexOf would look at the first character and find a line break that comes after.
+const lineStartOf = (text, position) => (position === 0 ? 0 : text.lastIndexOf('\n', position - 1) + 1);
+
 /** An edit as `tree-sitter parse --edits` takes it: row,column delete insert, in bytes. */
 export function toCliEdit(text, { position, delete: count, insert }) {
-  const lineStart = text.lastIndexOf('\n', position - 1) + 1;
+  const lineStart = lineStartOf(text, position);
   const row = text.slice(0, lineStart).split('\n').length - 1;
   const column = utf8Length(text.slice(lineStart, position));
   return `${row},${column} ${utf8Length(text.slice(position, position + count))} ${insert}`;
@@ -64,8 +78,8 @@ export function toCliEdit(text, { position, delete: count, insert }) {
 
 const dafmlWords = ['with', 'where', 'do', '->', '(', ')', ' ', 'choice', 'template', ':', '=', '..', 'controller', ',', 'signatory', 'interface', '"', '--', '{-', '-}'];
 
-// Moves an index off the second half of a surrogate pair, so no character is split.
-const onBoundary = (text, i) => (i > 0 && i < text.length && /[\uDC00-\uDFFF]/.test(text[i]) ? i - 1 : i);
+/** Moves an index off the second half of a surrogate pair, so no character is split. */
+export const onBoundary =(text, i) => (i > 0 && i < text.length && /[\uDC00-\uDFFF]/.test(text[i]) ? i - 1 : i);
 
 /** One to three random edits for `text`, each placed in the text the ones before leave. */
 export function randomEdits(text, rand) {
@@ -118,18 +132,65 @@ export function sourceFiles() {
 // file or time the edit, and differ between the two runs.
 const treeLine = /^\s*([a-z_]+: )?\(/;
 
-// The tree the CLI prints.
-function tree(args) {
+/** The lines of the trees `tree-sitter parse` prints for `args`, without what it says around them. */
+export function treeLines(args) {
   const run = spawnSync(binary, ['parse', ...args], { cwd: packageDir, encoding: 'utf8', maxBuffer: 1 << 28 });
   if (run.status === null || run.error) {
     throw new Error(`tree-sitter parse failed: ${run.error ?? run.signal}`);
   }
-  return run.stdout.split(/\r?\n/).filter(l => treeLine.test(l)).map(l => l.trimEnd()).join('\n');
+  return run.stdout.split(/\r?\n/).filter(l => treeLine.test(l)).map(l => l.trimEnd());
 }
+
+// The tree the CLI prints.
+const tree = args => treeLines(args).join('\n');
 
 /** The edit that takes `edit`'s result back to the text it was applied to. */
 export function inverseEdit(text, { position, delete: count, insert }) {
   return { position, delete: insert.length, insert: text.slice(position, position + count) };
+}
+
+/**
+ * The one edit that takes `edited` back to `text` the way someone retyping would: the lines that
+ * differ, from the first to the last, are replaced by the lines that were there.
+ */
+export function retypeEdit(text, edited) {
+  let same = 0;
+  while (same < text.length && same < edited.length && text[same] === edited[same]) same++;
+  let tail = 0;
+  while (tail < text.length - same && tail < edited.length - same && text[text.length - 1 - tail] === edited[edited.length - 1 - tail]) tail++;
+  const start = lineStartOf(text, same);
+  // What follows the last difference is the same in both texts, so both ends stop at the same
+  // line break.
+  const lineBreak = text.indexOf('\n', text.length - tail);
+  const rest = lineBreak < 0 ? 0 : text.length - lineBreak - 1;
+  return { position: start, delete: edited.length - rest - start, insert: text.slice(start, text.length - rest) };
+}
+
+/**
+ * `edits` applied to `text` one after another, as the CLI takes them, the text they leave, and the
+ * CLI edits that undo them one by one, the last first.
+ */
+export function thereAndBack(text, edits) {
+  const forward = [];
+  const backward = [];
+  let current = text;
+  for (const edit of edits) {
+    forward.push(toCliEdit(current, edit));
+    const inverse = inverseEdit(current, edit);
+    current = applyEdits(current, [edit]);
+    backward.unshift({ edit: inverse, before: current });
+  }
+  // The inverses apply to the text each one finds; replay them to check they do.
+  if (applyEdits(current, backward.map(b => b.edit)) !== text) {
+    throw new Error("undoing the edits doesn't give the original back");
+  }
+  let before = current;
+  const undo = [];
+  for (const { edit } of backward) {
+    undo.push(toCliEdit(before, edit));
+    before = applyEdits(before, [edit]);
+  }
+  return { forward, undo, edited: current };
 }
 
 const hasErrors = sexp => /\((ERROR|MISSING)\b/.test(sexp);
@@ -186,24 +247,7 @@ export function checkCases({ files, seed, cases }) {
     for (let i = 0; i < cases; i++) {
       const file = files[Math.floor(rand() * files.length)];
       const text = readFileSync(file, 'utf8');
-      const edits = randomEdits(text, rand);
-      const forward = [];
-      const backward = [];
-      let current = text;
-      for (const edit of edits) {
-        forward.push(toCliEdit(current, edit));
-        const inverse = inverseEdit(current, edit);
-        current = applyEdits(current, [edit]);
-        backward.unshift({ edit: inverse, before: current });
-      }
-      const undo = [];
-      for (const { edit, before } of backward) {
-        undo.push(toCliEdit(before, edit));
-      }
-      // The inverses apply to the text each one finds; replay them to check they do.
-      if (applyEdits(current, backward.map(b => b.edit)) !== text) {
-        throw new Error(`undoing the edits of case ${i} doesn't give the original back`);
-      }
+      const { forward, undo, edited: current } = thereAndBack(text, randomEdits(text, rand));
 
       const edited = join(work, 'edited.daml');
       writeFileSync(edited, current);
@@ -239,7 +283,107 @@ export function checkCases({ files, seed, cases }) {
   return { failures, exact, withErrors, tolerated };
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+/** The kind of the node a line of a printed tree shows, or `nothing` where a tree has no such line. */
+export function nodeKind(line) {
+  return /\(((?:MISSING )?[^\s()[\]]+)/.exec(line ?? '')?.[1] ?? 'nothing';
+}
+
+/**
+ * Failures by the node that was expected and the node found in its place, the most frequent pair
+ * first, each with the first failure that showed it.
+ */
+export function groupFailures(failures) {
+  const groups = new Map();
+  for (const failure of failures) {
+    const expected = nodeKind(failure.expected);
+    const found = nodeKind(failure.found);
+    const key = `${expected}\n${found}`;
+    const group = groups.get(key) ?? { expected, found, count: 0, example: failure };
+    group.count++;
+    groups.set(key, group);
+  }
+  return [...groups.values()].sort((a, b) => b.count - a.count);
+}
+
+/** A command that passes the failure's exact edits to tree-sitter without shell quoting. */
+export function replayCommand({ file, broke, back }) {
+  const payload = Buffer.from(JSON.stringify({ file, edits: [...broke, ...back] })).toString('base64url');
+  return `node grammar/scripts/edit-properties.mjs --replay ${payload}`;
+}
+
+/**
+ * Runs `cases` cases over `files` from `seed`, each through a text with errors: one to three edits
+ * that break a file which parsed without errors, then back to the original, by undoing them one by
+ * one and by typing the touched lines again. Returns the cases run, the ways back compared (two a
+ * case, less the retypings left out), how many of those passed only because node ends may differ
+ * by whitespace, and the failures.
+ */
+export function checkThroughErrors({ files, seed, cases, attempts = 20, maxRetype = 20000 }) {
+  const rand = randomGenerator(seed);
+  const work = mkdtempSync(join(tmpdir(), 'daml-edits-'));
+  const edited = join(work, 'edited.daml');
+  const failures = [];
+  const originals = new Map();
+  let done = 0;
+  let ways = 0;
+  let tolerated = 0;
+  let unbroken = 0;
+  let tooLong = 0;
+  try {
+    while (done < cases) {
+      // A file with errors of its own, or one no edit breaks, has nothing to go back to.
+      if (unbroken > 50 + cases * 5) {
+        throw new Error(`no edit left errors in ${unbroken} files; are there files that parse without errors?`);
+      }
+      const file = files[Math.floor(rand() * files.length)];
+      const text = readFileSync(file, 'utf8');
+      if (!originals.has(file)) originals.set(file, tree([file]));
+      const original = originals.get(file);
+      let there;
+      for (let i = 0; i < attempts && !there && original && !hasErrors(original); i++) {
+        const candidate = thereAndBack(text, randomEdits(text, rand));
+        writeFileSync(edited, candidate.edited);
+        if (hasErrors(tree([edited]))) there = candidate;
+      }
+      if (!there) {
+        unbroken++;
+        continue;
+      }
+      const retype = retypeEdit(text, there.edited);
+      if (applyEdits(there.edited, [retype]) !== text) {
+        throw new Error(`retyping case ${done} doesn't give the original back`);
+      }
+      for (const [way, back] of [['undo', there.undo], ['retype', [toCliEdit(there.edited, retype)]]]) {
+        // Edits far apart are retyped with all the lines between them, and the edit goes to the
+        // CLI on its command line, which Windows ends at 32 767 characters.
+        if (way === 'retype' && retype.insert.length > maxRetype) {
+          tooLong++;
+          continue;
+        }
+        const result = compareTrees(tree([file, ...[...there.forward, ...back].flatMap(e => ['--edits', e])]), original, text);
+        ways++;
+        if (result.tolerated) tolerated++;
+        if (!result.same) failures.push({ case: done, seed, file, way, broke: there.forward, back, expected: result.second, found: result.first });
+      }
+      done++;
+    }
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
+  return { cases: done, ways, tooLong, tolerated, failures };
+}
+
+function main() {
+  const replayIndex = process.argv.indexOf('--replay');
+  if (replayIndex > 0) {
+    const { file, edits } = JSON.parse(Buffer.from(process.argv[replayIndex + 1], 'base64url').toString('utf8'));
+    const run = spawnSync(binary, ['parse', file, ...edits.flatMap(edit => ['--edits', edit])], {
+      cwd: packageDir, stdio: 'inherit',
+    });
+    if (run.error) throw run.error;
+    process.exitCode = run.status ?? 1;
+    return;
+  }
   const arg = name => {
     const i = process.argv.indexOf(name);
     return i > 0 ? Number(process.argv[i + 1]) : undefined;
@@ -247,9 +391,24 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const files = sourceFiles();
   const seed = arg('--seed') ?? Math.floor(Math.random() * 2 ** 31);
   const cases = arg('--cases') ?? 200;
-  const { failures, exact, withErrors, tolerated } = checkCases({ files, seed, cases });
-  console.log(`${cases} cases over ${files.length} files, seed ${seed}: ${exact} compared exactly, ${withErrors} left errors, ` +
-    `${tolerated} comparison(s) with node ends apart by whitespace only; ${failures.length} failure(s)`);
+  let failures;
+  if (process.argv.includes('--through-errors')) {
+    const result = checkThroughErrors({ files, seed, cases });
+    failures = result.failures;
+    console.log(`${result.cases} cases through a text with errors over ${files.length} files, seed ${seed}: ${result.ways} ways back compared ` +
+      `(${result.tooLong} retyping(s) too long for a command line left out), ${result.tolerated} with node ends apart by whitespace only; ${failures.length} failure(s)`);
+    for (const group of groupFailures(failures)) {
+      const { way } = group.example;
+      console.log(`  ${String(group.count).padStart(4)}  expected ${group.expected}, found ${group.found}   e.g. by ${way}: ${replayCommand(group.example)}`);
+    }
+  } else {
+    const result = checkCases({ files, seed, cases });
+    failures = result.failures;
+    console.log(`${cases} cases over ${files.length} files, seed ${seed}: ${result.exact} compared exactly, ${result.withErrors} left errors, ` +
+      `${result.tolerated} comparison(s) with node ends apart by whitespace only; ${failures.length} failure(s)`);
+  }
   for (const f of failures) console.error(JSON.stringify(f));
   process.exitCode = failures.length === 0 ? 0 : 1;
 }
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) main();

@@ -1,0 +1,11 @@
+{
+  "seed": 20261220,
+  "cases": 500,
+  "files": 764,
+  "totalBytes": 1529610,
+  "errorBytes": 389853,
+  "missing": 0,
+  "withErrors": 143,
+  "mostlyLost": 107,
+  "shareSum": 1017990
+}

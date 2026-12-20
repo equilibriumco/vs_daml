@@ -42,6 +42,9 @@ export function parseTimings(output) {
   return { parseMs: Number(parse[1]), editMs: [...output.matchAll(/Edit:\s+([\d.]+) ms/g)].map(m => Number(m[1])) };
 }
 
+/** The lines of `text`; a line break at the very end doesn't start another one. */
+export const lineCount = text => text.split('\n').length - (text.endsWith('\n') ? 1 : 0);
+
 export function median(values) {
   const sorted = [...values].sort((a, b) => a - b);
   const middle = Math.floor(sorted.length / 2);
@@ -97,8 +100,7 @@ function main() {
     parse: { median: median(parses), p95: percentile(parses, 95) },
     edits: edits.map(e => ({ name: e.name, median: median(e.times), p95: percentile(e.times, 95) })),
   }, budgets);
-  const lines = text.split('\n').length;
-  console.log(`${lines} lines, ${runs} runs of each edit (${parses.length} full parses):`);
+  console.log(`${lineCount(text)} lines, ${runs} runs of each edit (${parses.length} full parses):`);
   for (const r of results) {
     console.log(`  ${r.passed ? 'ok  ' : 'OVER'} ${r.name.padEnd(34)} median ${r.median.toFixed(2).padStart(7)} ms  p95 ${r.p95.toFixed(2).padStart(7)} ms  budget ${r.budget} ms`);
   }

@@ -1,6 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { applyEdits, toCliEdit, inverseEdit, randomGenerator, randomEdits, sourceFiles, checkCases, compareTrees } from './edit-properties.mjs';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import {
+  applyEdits, toCliEdit, inverseEdit, randomGenerator, randomEdits, sourceFiles, checkCases, compareTrees,
+  retypeEdit, thereAndBack, nodeKind, groupFailures, checkThroughErrors, replayCommand, treeLines,
+} from './edit-properties.mjs';
 
 test('edits apply one after another, each to the text the one before left', () => {
   const text = 'f = 1\ng = 2\n';
@@ -19,6 +27,11 @@ test('an edit is given to the CLI as row, byte column, byte count and text', () 
   assert.equal(toCliEdit(text, { position: 9, delete: 1, insert: 'X' }), '0,12 1 X');
   assert.equal(toCliEdit(text, { position: 5, delete: 2, insert: '' }), '0,5 4 ');
   assert.equal(toCliEdit(text, { position: 15, delete: 0, insert: '\n  ' }), '1,4 0 \n  ');
+});
+
+test('an edit at the very start is on row 0, also when the text starts with a line break', () => {
+  assert.equal(toCliEdit('\nf = 1\n', { position: 0, delete: 1, insert: '' }), '0,0 1 ');
+  assert.equal(toCliEdit('\nf = 1\n', { position: 1, delete: 0, insert: 'g' }), '1,0 0 g');
 });
 
 test('the generator gives the same edits for the same seed', () => {
@@ -95,4 +108,109 @@ test('after random edits, an incremental parse gives what a full parse gives, an
 
   assert.deepEqual(failures, []);
   assert.ok(exact > 0, 'no case left the text without errors, so nothing was compared exactly');
+});
+
+test('retyping puts the original lines back over the lines that differ', () => {
+  const text = 'a = 1\nb = (2 + 3)\nc = 4\n';
+  // The closing parenthesis of line 1 becomes a line break and an opening one.
+  const broken = applyEdits(text, [{ position: 16, delete: 1, insert: '\n  (' }]);
+
+  const retype = retypeEdit(text, broken);
+
+  assert.deepEqual(retype, { position: 6, delete: 'b = (2 + 3\n  (\n'.length, insert: 'b = (2 + 3)\n' });
+  assert.equal(applyEdits(broken, [retype]), text);
+});
+
+test('retyping spans from the first line that differs to the last', () => {
+  const text = 'a = 1\nb = 2\nc = 3\nd = 4\n';
+  const broken = applyEdits(text, [{ position: 4, delete: 1, insert: '(' }, { position: 16, delete: 1, insert: ')' }]);
+
+  assert.deepEqual(retypeEdit(text, broken), { position: 0, delete: 18, insert: 'a = 1\nb = 2\nc = 3\n' });
+});
+
+test('retyping gives the text back whatever the edits were', () => {
+  const text = 'template T\n  with\n    p : Party\n  where\n    signatory p\n\nf = "😀"';
+  const rand = randomGenerator(5);
+  for (let i = 0; i < 500; i++) {
+    const edits = randomEdits(text, rand);
+    const broken = applyEdits(text, edits);
+
+    assert.equal(applyEdits(broken, [retypeEdit(text, broken)]), text, JSON.stringify(edits));
+  }
+});
+
+test('edits are undone one by one, the last first, each where the one before left the text', () => {
+  const text = 'f = 1\ng = 2\n';
+  const edits = [{ position: 10, delete: 1, insert: '37' }, { position: 0, delete: 0, insert: 'h = 0\n' }];
+
+  assert.deepEqual(thereAndBack(text, edits), {
+    forward: ['1,4 1 37', '0,0 0 h = 0\n'],
+    undo: ['0,0 6 ', '1,4 2 2'],
+    edited: 'h = 0\nf = 1\ng = 37\n',
+  });
+});
+
+test('the kind of a printed node is read without its field, range and indentation', () => {
+  assert.equal(nodeKind('  declarations: (declarations [2, 0] - [4, 0]'), 'declarations');
+  assert.equal(nodeKind('    (ERROR [3, 2] - [5, 1]'), 'ERROR');
+  assert.equal(nodeKind('      (MISSING variable [3, 5] - [3, 5])))'), 'MISSING variable');
+  assert.equal(nodeKind(undefined), 'nothing');
+});
+
+test('failures are grouped by the node expected and the node found in its place, most frequent first', () => {
+  const failure = (expected, found, file) => ({ file, expected: `  (${expected} [1, 0] - [2, 0]`, found: found && `  (${found} [1, 0] - [1, 9]` });
+
+  const groups = groupFailures([
+    failure('import', 'top_splice', 'a.daml'),
+    failure('bind', 'function', 'b.daml'),
+    failure('import', 'top_splice', 'c.daml'),
+    failure('declarations', undefined, 'd.daml'),
+  ]);
+
+  assert.deepEqual(groups.map(g => [g.expected, g.found, g.count, g.example.file]), [
+    ['import', 'top_splice', 2, 'a.daml'],
+    ['bind', 'function', 1, 'b.daml'],
+    ['declarations', 'nothing', 1, 'd.daml'],
+  ]);
+});
+
+test('every case sent through an error had one, and came back both by undoing and by retyping', () => {
+  const files = sourceFiles();
+  assert.ok(files.length > 0, 'no Daml files to edit');
+
+  const { cases, ways, tooLong, failures } = checkThroughErrors({ files, seed: 20261220, cases: 6 });
+
+  assert.equal(cases, 6);
+  // Undone and retyped, but for the retypings that don't fit on a command line.
+  assert.equal(ways + tooLong, 12);
+  assert.ok(ways >= 6);
+  // What fails here is the limitation being measured; a failure must say how to run it again.
+  for (const failure of failures) {
+    assert.ok(failure.file && failure.broke.length > 0 && failure.back.length > 0 && ['undo', 'retype'].includes(failure.way), JSON.stringify(failure));
+  }
+});
+
+test('a copied replay command preserves multiline edits, quotes and shell metacharacters', () => {
+  const work = mkdtempSync(join(tmpdir(), 'daml-replay-'));
+  try {
+    const file = join(work, "a 'quoted' $name `echo` & ż.daml");
+    const text = 'f = 1\ng = 2\n';
+    writeFileSync(file, text);
+    const inserted = '-- "quotes" \'single\' `backticks` $name $(echo) \\path ż 😀\r\n-- next line\n';
+    const { forward, undo, edited } = thereAndBack(text, [{ position: 0, delete: 0, insert: inserted }]);
+    const full = join(work, 'full.daml');
+    writeFileSync(full, edited);
+    for (const back of [[], undo, [toCliEdit(edited, retypeEdit(text, edited))]]) {
+      const command = replayCommand({ file, broke: forward, back });
+      const run = spawnSync(process.platform === 'win32' ? 'powershell.exe' : '/bin/sh',
+        process.platform === 'win32' ? ['-NoProfile', '-NonInteractive', '-Command', command] : ['-c', command],
+        { cwd: fileURLToPath(new URL('../../', import.meta.url)), encoding: 'utf8' });
+      assert.ifError(run.error);
+      assert.equal(run.status, 0, run.stderr || run.stdout);
+      const lines = run.stdout.split(/\r?\n/).filter(line => /^\s*([a-z_]+: )?\(/.test(line)).map(line => line.trimEnd());
+      assert.deepEqual(lines, treeLines([back.length ? file : full]));
+    }
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
 });

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseTimings, median, percentile, editAt, verdicts } from './perf.mjs';
+import { parseTimings, median, percentile, editAt, verdicts, lineCount } from './perf.mjs';
 
 test('the parse and edit times are read from what the CLI prints with --time', () => {
   const output = [
@@ -14,6 +14,11 @@ test('the parse and edit times are read from what the CLI prints with --time', (
 
 test('a run that printed no time is an error, not a fast run', () => {
   assert.throws(() => parseTimings('Error: could not load the parser'), /no parse time/);
+});
+
+test('a line break at the end of the text does not start another line', () => {
+  assert.equal(lineCount('a\nb\n'), 2);
+  assert.equal(lineCount('a\nb'), 2);
 });
 
 test('the median is the middle value, or the mean of the two middle ones', () => {

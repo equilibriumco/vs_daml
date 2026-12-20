@@ -12,6 +12,8 @@ published, is [`tree-sitter-daml/`](tree-sitter-daml/README.md); this folder hol
 | `docs/nodes.md` | The nodes Daml adds and their fields: the contract for queries and editors. |
 | `docs/corpus.md`, `corpus-sources.psd1`, `corpus-exceptions.json` | The real-world corpus: pinned sources, the gate's last report, the files allowed to fail and why. |
 | `docs/baseline.md` | What the unchanged Haskell grammar made of the corpus, before any Daml rule. |
+| `docs/performance.md` | What an edit makes the parser read again and why, from the parser's own log; the size of the generated parser. |
+| `typing-errors-baseline.json` | How much of an unfinished file is in error, the number a grammar change is held against. |
 | `scripts/` | Node scripts with their tests (`*.test.mjs`), below. |
 | `fuzz/` | The libFuzzer harness and its builds. |
 | `editors/` | Setups for Neovim, Helix and Zed; the Helix and Zed queries generated from `queries/`. |
@@ -28,7 +30,10 @@ pwsh scripts/test.ps1 -Category All -Gate Grammar -RequiredTools # the same as a
 pwsh scripts/collect-corpus.ps1                                  # the real-world corpus into test/real-world/ (not committed)
 node grammar/scripts/corpus-gate.mjs                             # ≥ 99% of the corpus without errors → docs/corpus.md
 node grammar/scripts/edit-properties.mjs --cases 1000 --seed N   # incremental parsing after random edits = a full parse
+node grammar/scripts/edit-properties.mjs --through-errors --cases 1000 --seed N   # the same through a broken text: undone, and retyped
 node grammar/scripts/perf.mjs                                    # parsing speed against its budgets, on a quiet machine
+node grammar/scripts/reuse-report.mjs --out grammar/docs/performance.md   # what an edit makes the parser read again, from its log
+node grammar/scripts/typing-errors.mjs --check                   # unfinished files: share in error against the baseline (--update rewrites it)
 node grammar/scripts/query-snapshots.mjs --update                # rewrites the folds/indents snapshots; review the diff
 node grammar/scripts/editor-queries.mjs --update                 # regenerates the Helix and Zed queries from queries/
 pwsh grammar/fuzz/build.ps1                                      # the fuzzer with ASan (MSVC); Linux: grammar/fuzz/build.sh with UBSan
@@ -46,11 +51,20 @@ pwsh native/build.ps1 [-Package]                                 # daml_ts.dll f
 - **Incremental parsing:** after random edits to real files, the incrementally parsed tree is the
   tree of a full parse (when the edited text has no errors), and undoing the edits gives the
   original tree back. A node's end may move over whitespace only, which the layout scanner
-  inherited from tree-sitter-haskell does depending on the subtrees it reuses.
+  inherited from tree-sitter-haskell does depending on the subtrees it reuses. With
+  `--through-errors` every case passes through a broken text and comes back two ways, undone and
+  retyped; that mode is run by hand. Failure examples print a `--replay` command to copy from the
+  repository root; its encoded payload preserves multiline edits and quotes in PowerShell and
+  POSIX shells.
+- **Unfinished files:** real files cut at random places, as typing leaves them. The share of a
+  piece that ends up inside error nodes, averaged over the pieces, may not grow more than 5% over
+  `typing-errors-baseline.json` (run by hand; it needs the collected corpus).
 - **Fuzzing:** every seed, then random inputs, through parsing, edits and incremental parsing
   under AddressSanitizer and UndefinedBehaviorSanitizer, with the same properties as above.
 - **Speed:** 5 000 lines parse in ≤ 40 ms and an edit reparses in ≤ 25 ms (medians); that is
   what the inherited grammar gives, its GLR branches keep subtrees from being reused.
+  `docs/performance.md` counts that from the parser's log: the tokens an edit makes it lex again,
+  the old nodes it could not reuse, and how often it holds more than one reading.
 
 ## CI
 

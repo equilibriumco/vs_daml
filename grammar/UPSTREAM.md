@@ -152,3 +152,11 @@ This is why `tree-sitter fuzz` and the fuzzer minute in `grammar.yml` run with f
 only the manual nightly explores new ones: with random seeds about one run in four hits it.
 A found case replays with `grammar/fuzz/out/daml-fuzzer <saved input>`; the harness prints the
 edits in the format `tree-sitter parse --edits` takes.
+
+Looked for again on 2026-12-20 with tree-sitter 0.27.3 and not found: `tree-sitter fuzz` with
+seeds 1 to 300, and seeds 1 to 20 at `--iterations 100`; the fuzzer for 150 seconds on each of
+three random libFuzzer seeds (about 15 000 runs); `edit-properties.mjs --through-errors` for 3 000
+cases (seed 20261220, 5 971 ways back). The "one run in four" above was measured on 2026-10-15,
+before the corrections of 2026-10-20 and before 0.27.3 fixed the changed ranges, which
+`tree-sitter fuzz` also reports as a failure. The import case was found after those corrections
+and its input wasn't kept, so the limitation stands until a longer search says otherwise.
