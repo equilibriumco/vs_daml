@@ -24,4 +24,4 @@ args = ["damlc", "multi-ide"]
 # so point it at an unpacked tree-sitter-daml release archive, which has the generated parser.
 [[grammar]]
 name = "daml"
-source = { path = "/path/to/tree-sitter-daml-0.1.0" }
+source = { path = "/path/to/tree-sitter-daml-0.2.0" }

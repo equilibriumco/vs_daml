@@ -60,6 +60,26 @@ PolySharp 1.17.1 (compiled into our assemblies)
   Copyright (c) .NET Foundation and Contributors.
   Both licensed under the MIT License (text below).
 
+------------------------------------------------------------------------------
+tree-sitter-daml 0.2.0, tree-sitter 0.27.3 (native/x64/daml_ts.dll)
+  Ships in: the VSIX
+  Source:   https://github.com/equilibriumco/vs_daml (grammar/tree-sitter-daml), a
+            modified copy (renamed, extended for Daml) of
+            https://github.com/tree-sitter/tree-sitter-haskell, see grammar/UPSTREAM.md;
+            https://github.com/tree-sitter/tree-sitter, with the changes in
+            grammar/runtime-patches
+  tree-sitter-haskell: Copyright (c) 2014 Max Brunsfeld and its contributors.
+  Changes for Daml: Copyright (c) 2026 Equilibrium.
+  tree-sitter: Copyright (c) 2018 Max Brunsfeld.
+  All licensed under the MIT License (text below; also native/x64/LICENSE.tree-sitter).
+
+------------------------------------------------------------------------------
+ICU 552b01f61127, three headers (compiled into native/x64/daml_ts.dll)
+  Ships in: the VSIX
+  Source:   https://github.com/unicode-org/icu, as part of tree-sitter
+  Copyright (c) 1991-2019 Unicode, Inc. All rights reserved.
+  Licensed under the Unicode License (native/x64/LICENSE.icu).
+
 ==============================================================================
 In the source repository only
 ==============================================================================
@@ -93,8 +113,8 @@ grammar/tree-sitter-daml
   A modified copy (renamed, extended for Daml) of tree-sitter-haskell.
   Copyright (c) 2014 Max Brunsfeld and the tree-sitter-haskell contributors.
   Licensed under the MIT License (grammar/tree-sitter-daml/LICENSE).
-  Released as a separate artifact with its own notices; the VSIX and the NuGet
-  packages do not contain it.
+  The VSIX contains the parser generated from it, compiled (see above). The
+  sources are released as a separate artifact with its own notices.
 
 ==============================================================================
 MIT License

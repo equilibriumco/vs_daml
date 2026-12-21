@@ -39,6 +39,20 @@ $vendoredLicenses = @{
     'canton-dotnet-sdk-mini-demo' = @{ Default = 'Apache-2.0' }
 }
 
+# What daml_ts.dll is compiled from. The versions of the grammar and the runtime come from where
+# they are pinned; the ICU headers are part of the runtime, whose lib/src/unicode/ICU_SHA names the commit.
+$grammarVersion = (Get-Content -Raw (Join-Path $root 'grammar\tree-sitter-daml\tree-sitter.json') | ConvertFrom-Json).metadata.version
+$runtimePin = Get-Content -Raw (Join-Path $root 'grammar\tree-sitter-runtime.txt') | ConvertFrom-StringData
+if ((Get-Content -Raw (Join-Path $root 'grammar\UPSTREAM.md')) -notmatch '\| Commit \| `([0-9a-f]{40})` \|') { throw 'grammar/UPSTREAM.md names no commit the grammar was forked from.' }
+$haskellCommit = $Matches[1]
+$native = @{
+    'daml_ts.dll' = @(
+        @{ Name = 'tree-sitter-daml'; Version = $grammarVersion; License = 'MIT'; Repository = 'tree-sitter/tree-sitter-haskell'; Commit = $haskellCommit }
+        @{ Name = 'tree-sitter'; Version = $runtimePin.version; License = 'MIT'; Repository = 'tree-sitter/tree-sitter'; Commit = $runtimePin.commit }
+        @{ Name = 'ICU'; Version = '552b01f61127'; License = 'Unicode-DFS-2016'; Repository = 'unicode-org/icu'; Commit = '552b01f61127d30d6589aa4bf99468224979b661' }
+    )
+}
+
 $thirdParty = Join-Path $root 'third_party'
 $pinProblems = @(Test-PinnedFile $thirdParty)
 if ($pinProblems) {
@@ -107,7 +121,7 @@ try {
         $toolBom = Get-Content -LiteralPath (Join-Path $scratch 'tool.json') -Raw | ConvertFrom-Json
         $files = @(Get-ArtifactFile $artifact.File.FullName)
         $bom = Select-ShippedSbom -Bom $toolBom -Files $files -PackageAssemblies (Get-PackageAssembly $packageFolder $toolBom) `
-            -Pinned $pinned -Licenses $vendoredLicenses -Version $artifact.Version -Supplier $supplier -License $ownLicense
+            -Pinned $pinned -Licenses $vendoredLicenses -Native $native -Version $artifact.Version -Supplier $supplier -License $ownLicense
         foreach ($problem in @(Test-SbomCoverage -Bom $bom -Files $files) + @(Test-NoticeCoverage -Notice $notice -Bom $bom -Files $files -Supplier $supplier)) {
             $problems.Add("$($artifact.File.Name): $problem")
         }

@@ -17,6 +17,26 @@ $InputPaths = @(
 
 <#
 .SYNOPSIS
+    The Visual Studio 2026 whose C++ tools and CMake build the library, a stable one before a
+    preview. Throws, saying what is missing, when there is none.
+#>
+function Select-NativeToolchain([string[]] $Architecture = @('x64')) {
+    $components = @('Microsoft.VisualStudio.Component.VC.Tools.x86.x64')
+    if ($Architecture -contains 'ARM64') { $components += 'Microsoft.VisualStudio.Component.VC.Tools.ARM64' }
+    $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+    if (-not (Test-Path $vswhere)) { throw 'No Visual Studio 2026 found.' }
+    $query = @('-latest', '-products', '*', '-version', '[18.0,19.0)', '-property', 'installationPath', '-requires') + $components
+    $vs = (& $vswhere @query) ?? (& $vswhere -prerelease @query)
+    if (-not $vs) { throw "No Visual Studio 2026 with the C++ tools for $($Architecture -join ' and ') found." }
+
+    $cmake = Join-Path $vs 'Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe'
+    if (-not (Test-Path $cmake)) { $cmake = (Get-Command cmake -ErrorAction SilentlyContinue)?.Source }
+    if (-not $cmake) { throw 'No CMake: add "C++ CMake tools for Windows" to Visual Studio, or put cmake on PATH.' }
+    [pscustomobject]@{ VisualStudio = $vs; CMake = $cmake }
+}
+
+<#
+.SYNOPSIS
     A hash of everything daml_ts.dll is built from. Line endings don't count, so a checkout gives
     the same key on every machine.
 #>
@@ -43,11 +63,13 @@ function Get-NativeLibraryKey([Parameter(Mandatory)][string] $Root) {
 
 <#
 .SYNOPSIS
-    Whether the library in $Folder is there and was built from the sources with this key.
+    Whether the library in $Folder is there, with the licenses that go out with it, and was built
+    from the sources with this key.
 #>
 function Test-NativeLibraryCurrent([Parameter(Mandatory)][string] $Folder, [Parameter(Mandatory)][string] $Key) {
     $stamp = Join-Path $Folder 'daml_ts.key'
-    (Test-Path (Join-Path $Folder 'daml_ts.dll')) -and (Test-Path $stamp) -and (Get-Content -Raw $stamp).Trim() -eq $Key
+    $files = @('daml_ts.dll', 'LICENSE.tree-sitter', 'LICENSE.icu')
+    -not ($files | Where-Object { -not (Test-Path (Join-Path $Folder $_)) }) -and (Test-Path $stamp) -and (Get-Content -Raw $stamp).Trim() -eq $Key
 }
 
 <#
@@ -75,4 +97,4 @@ function Update-NativeLibrary([Parameter(Mandatory)][string] $Root) {
     Set-Content (Join-Path $folder 'daml_ts.key') $key
 }
 
-Export-ModuleMember -Function Get-NativeLibraryKey, Test-NativeLibraryCurrent, Update-NativeLibrary
+Export-ModuleMember -Function Select-NativeToolchain, Get-NativeLibraryKey, Test-NativeLibraryCurrent, Update-NativeLibrary

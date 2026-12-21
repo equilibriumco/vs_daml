@@ -11,7 +11,8 @@
     The VSIX is checked before it is accepted: it must target VS 2026 on x64 only, carry our
     own assemblies, must not carry assemblies Visual Studio provides itself (shipping our copy
     of those breaks binding in the IDE), and every other third-party assembly needs a codeBase
-    entry in the pkgdef for exactly the version it ships.
+    entry in the pkgdef for exactly the version it ships. The native parser must be there, for x64,
+    with its licenses.
 #>
 [CmdletBinding()]
 param(
@@ -48,7 +49,7 @@ if ($vsixProblems) {
     $vsixProblems | ForEach-Object { Write-Host "VSIX check: $_" -ForegroundColor Red }
     exit 1
 }
-Write-Host "VSIX check passed: $($vsix[0].Name) $version (stable API [17.14,), CoreEditor [18.0,), amd64, no VS-provided assemblies, codeBase for every third-party assembly)"
+Write-Host "VSIX check passed: $($vsix[0].Name) $version (stable API [17.14,), CoreEditor [18.0,), amd64, no VS-provided assemblies, codeBase for every third-party assembly, native parser for x64)"
 
 # The listing goes out with the VSIX, so a listing that breaks the trademark rules stops the pack too.
 Import-Module (Join-Path $PSScriptRoot 'lib\Marketplace.psm1') -Force

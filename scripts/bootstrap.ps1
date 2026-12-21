@@ -16,7 +16,8 @@
     never installed by this script. PATH and user environment variables are left alone;
     the script prints what to add.
 
-    -WithParser adds the optional grammar tooling (Node, tree-sitter CLI).
+    Node.js and the C++ tools with CMake are required too: the build makes the native parser.
+    -WithParser also checks for a tree-sitter CLI of your own, which nothing here needs.
 
 .EXAMPLE
     pwsh scripts/bootstrap.ps1
@@ -37,6 +38,7 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 Import-Module (Join-Path $PSScriptRoot 'lib\Toolchain.psm1') -Force
+Import-Module (Join-Path $PSScriptRoot 'lib\NativeLibrary.psm1') -Force
 
 $tools = Import-PowerShellDataFile (Join-Path $PSScriptRoot 'tools.psd1')
 if ($DpmHome) { $env:DPM_HOME = $DpmHome }
@@ -211,12 +213,19 @@ Test-Requirement "JDK $($tools.Java.MinimumMajor)+" {
     "Java $($v.Major) at $java$note"
 }
 
+# The native parser is built with the solution, from a parser the grammar's own CLI generates.
+Test-Requirement 'Node.js' {
+    $node = Find-Tool node
+    if (-not $node) { throw 'not on PATH' }
+    if (-not (Get-Command npm -ErrorAction SilentlyContinue)) { throw "npm is not on PATH (node is at $node)" }
+    "$(& $node --version) at $node"
+}
+Test-Requirement 'C++ tools and CMake' {
+    $native = Select-NativeToolchain
+    "$($native.VisualStudio), CMake at $($native.CMake)"
+}
+
 if ($WithParser) {
-    Test-Requirement 'Node.js' -Optional {
-        $node = Find-Tool node
-        if (-not $node) { throw 'not on PATH' }
-        "$(& $node --version) at $node"
-    }
     Test-Requirement 'tree-sitter CLI' -Optional {
         $ts = Find-Tool tree-sitter
         if (-not $ts) { throw 'not on PATH (the grammar pins its own CLI via npm; this is only for ad-hoc use)' }

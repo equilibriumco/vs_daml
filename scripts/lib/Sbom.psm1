@@ -9,6 +9,7 @@ $script:noticeWording = @{
     'MIT'          = 'MIT License'
     'Apache-2.0'   = 'Apache License, Version 2.0'
     'BSD-3-Clause' = 'BSD 3-Clause'
+    'Unicode-DFS-2016' = 'Unicode License'
 }
 
 function Get-JsonValue([object] $Object, [string] $Name) {
@@ -96,6 +97,9 @@ function Get-PackageAssembly([string] $PackagesFolder, [object] $Bom) {
     own assemblies and nested packages, and vendored files found in the artifact by their pinned
     hash. Every component records where in the artifact it is.
 
+    Native maps the file name of a native library to what is compiled into it: a list of
+    @{ Name; Version; License (an SPDX id); Repository (on GitHub); Commit }.
+
     Licenses maps a third_party folder to @{ Default = '<SPDX id>'; Files = @{ '<path>' = '<SPDX id>' } }.
 #>
 function Select-ShippedSbom {
@@ -105,6 +109,7 @@ function Select-ShippedSbom {
         [Parameter(Mandatory)] [hashtable] $PackageAssemblies,
         [object[]] $Pinned = @(),
         [hashtable] $Licenses = @{},
+        [hashtable] $Native = @{},
         [Parameter(Mandatory)] [string] $Version,
         [Parameter(Mandatory)] [string] $Supplier,
         [Parameter(Mandatory)] [string] $License
@@ -151,6 +156,18 @@ function Select-ShippedSbom {
         }
         if ($pin.Repository) { $component.externalReferences = @([ordered]@{ type = 'vcs'; url = $pin.Repository }) }
         $components.Add([pscustomobject]$component)
+    }
+
+    foreach ($file in $Files | Where-Object { $Native.ContainsKey($_.Name) }) {
+        foreach ($part in $Native[$file.Name]) {
+            $component = New-Component 'library' "$($part.Name)@$($part.Version)" $part.Name $part.Version $file.Sha256 $file.Path
+            # The file is the sum of its parts, so its hash is none of theirs.
+            $component.Remove('hashes')
+            $component.licenses = @([ordered]@{ license = [ordered]@{ id = $part.License } })
+            $component.purl = "pkg:github/$($part.Repository)@$($part.Commit)"
+            $component.externalReferences = @([ordered]@{ type = 'vcs'; url = "https://github.com/$($part.Repository)" })
+            $components.Add([pscustomobject]$component)
+        }
     }
 
     $root = $result.metadata.component

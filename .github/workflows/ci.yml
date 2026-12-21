@@ -39,6 +39,21 @@ jobs:
           cache: npm
           cache-dependency-path: grammar/tree-sitter-daml/package-lock.json
 
+      # The library is built again only when what it is made of changes.
+      - name: Key of the native parser
+        id: native
+        run: |
+          Import-Module ./scripts/lib/NativeLibrary.psm1
+          "key=$(Get-NativeLibraryKey (Get-Location).Path)" >> $env:GITHUB_OUTPUT
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            build/native/x64/Release/daml_ts.dll
+            build/native/x64/Release/daml_ts.key
+            build/native/x64/Release/LICENSE.*
+          key: daml-ts-x64-${{ steps.native.outputs.key }}
+
       # Fail early and readably when the image stops matching the toolchain we build with.
       - name: Toolchain preflight
         run: |

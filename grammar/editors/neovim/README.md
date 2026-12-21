@@ -20,7 +20,7 @@ vim.api.nvim_create_autocmd('User', {
   callback = function()
     require('nvim-treesitter.parsers').daml = {
       install_info = {
-        path = '/path/to/tree-sitter-daml-0.1.0',
+        path = '/path/to/tree-sitter-daml-0.2.0',
         queries = 'queries',
       },
     }

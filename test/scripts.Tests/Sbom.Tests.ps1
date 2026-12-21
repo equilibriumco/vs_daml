@@ -157,6 +157,38 @@ Describe 'SBOM of what an artifact ships' {
     }
 }
 
+Describe 'SBOM of a native library' {
+    BeforeEach {
+        $script:files = @(New-VsixFiles) + (New-File 'native/x64/parser.dll')
+        $native = @{ 'parser.dll' = @(
+                @{ Name = 'runtime'; Version = '1.2.3'; License = 'MIT'; Repository = 'org/runtime'; Commit = 'abc' }
+                @{ Name = 'tables'; Version = '9'; License = 'Unicode-DFS-2016'; Repository = 'org/tables'; Commit = 'def' }
+            ); 'absent.dll' = @(@{ Name = 'absent'; Version = '1'; License = 'MIT'; Repository = 'org/absent'; Commit = 'x' })
+        }
+        $script:bom = Select-ShippedSbom -Bom (New-ToolBom) -Files $script:files -PackageAssemblies $script:assemblies -Pinned (New-Pinned) `
+            -Licenses $script:licenses -Native $native -Version '0.3.0.7' -Supplier 'Equilibrium' -License 'Apache-2.0'
+    }
+
+    It 'lists what is compiled into it, and nothing of a library the artifact does not carry' {
+        $runtime = @(Get-Component $script:bom 'runtime')
+        $runtime.Count | Should Be 1
+        $runtime[0].version | Should Be '1.2.3'
+        $runtime[0].purl | Should Be 'pkg:github/org/runtime@abc'
+        $runtime[0].evidence.occurrences[0].location | Should Be 'native/x64/parser.dll'
+        @(Get-Component $script:bom 'tables').Count | Should Be 1
+        @(Get-Component $script:bom 'absent').Count | Should Be 0
+        @(Test-SbomCoverage -Bom $script:bom -Files $script:files).Count | Should Be 0
+    }
+
+    It 'needs NOTICE to name each part with its license' {
+        $line = '-' * 78
+        $notice = "runtime 1.2.3 (parser.dll), MIT License`n$line`ntables 9, some license"
+        $problems = @(Test-NoticeCoverage -Notice $notice -Bom $script:bom -Files $script:files -Supplier 'Equilibrium') -join ';'
+        $problems | Should Not Match 'runtime|parser\.dll'
+        $problems | Should Match 'tables 9 but not its license \(Unicode License\)'
+    }
+}
+
 Describe 'SBOM coverage of an artifact' {
     It 'accepts an SBOM in which every bundled assembly is a component' {
         @(Test-SbomCoverage -Bom (Select-TestSbom) -Files (New-VsixFiles)).Count | Should Be 0

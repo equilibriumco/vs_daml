@@ -14,7 +14,7 @@ types, `::` for cons) and its own constructs:
   nodes as records in braces;
 - exceptions (`message`) and `try`/`catch`.
 
-Version 0.1.0. 790 of the 793 Daml files of the real-world corpus (the Daml standard library
+Version 0.2.0. 790 of the 793 Daml files of the real-world corpus (the Daml standard library
 of SDK 3.8, daml-finance, Splice 0.11.0 and this repository's samples) parse without errors; the
 three others are listed with their reasons in [`../docs/corpus.md`](../docs/corpus.md). The nodes Daml adds, and
 their fields, are in [`../docs/nodes.md`](../docs/nodes.md).

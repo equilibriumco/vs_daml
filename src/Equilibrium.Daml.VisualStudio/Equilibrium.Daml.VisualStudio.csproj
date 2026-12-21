@@ -54,6 +54,20 @@
     <Content Include="ScriptResults\Assets\shim.js" Link="Assets\webview\shim.js" IncludeInVSIX="true" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <!-- The native parser, which scripts/build.ps1 builds before the solution, and the licenses of
+       what is compiled into it. It is loaded from this folder by its full path, x64 only. -->
+  <PropertyGroup>
+    <NativeLibraryFolder>$(RepoRoot)build\native\x64\Release\</NativeLibraryFolder>
+  </PropertyGroup>
+  <ItemGroup>
+    <Content Include="$(NativeLibraryFolder)daml_ts.dll" Link="native\x64\daml_ts.dll" IncludeInVSIX="true" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="$(NativeLibraryFolder)LICENSE.tree-sitter" Link="native\x64\LICENSE.tree-sitter" IncludeInVSIX="true" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="$(NativeLibraryFolder)LICENSE.icu" Link="native\x64\LICENSE.icu" IncludeInVSIX="true" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <Target Name="CheckNativeLibrary" BeforeTargets="PrepareForBuild">
+    <Error Condition="!Exists('$(NativeLibraryFolder)daml_ts.dll')" Text="The native parser isn't built: run scripts/build.ps1 once (or native/build.ps1 -Architecture x64)." />
+  </Target>
+
   <ItemGroup>
     <PackageReference Include="Microsoft.VisualStudio.SDK" ExcludeAssets="runtime" />
     <PackageReference Include="Microsoft.VisualStudio.LanguageServer.Client" ExcludeAssets="runtime" />
@@ -99,6 +113,7 @@
     <ProjectReference Include="..\Equilibrium.Daml.VisualStudio.LanguageServer\Equilibrium.Daml.VisualStudio.LanguageServer.csproj" />
     <ProjectReference Include="..\Equilibrium.Daml.Build.Core\Equilibrium.Daml.Build.Core.csproj" />
     <ProjectReference Include="..\Equilibrium.Daml.VisualStudio.Roslyn\Equilibrium.Daml.VisualStudio.Roslyn.csproj" />
+    <ProjectReference Include="..\Equilibrium.Daml.VisualStudio.TreeSitter\Equilibrium.Daml.VisualStudio.TreeSitter.csproj" />
   </ItemGroup>
 
   <ItemGroup>

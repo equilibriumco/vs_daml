@@ -64,7 +64,7 @@ Describe 'Test-NativeLibraryCurrent' {
     BeforeEach {
         $folder = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
         New-Item -ItemType Directory $folder | Out-Null
-        Set-Content (Join-Path $folder 'daml_ts.dll') 'library'
+        foreach ($name in 'daml_ts.dll', 'LICENSE.tree-sitter', 'LICENSE.icu') { Set-Content (Join-Path $folder $name) 'file' }
         Set-Content (Join-Path $folder 'daml_ts.key') 'abc'
     }
 
@@ -74,6 +74,11 @@ Describe 'Test-NativeLibraryCurrent' {
 
     It 'rejects one built from others' {
         Test-NativeLibraryCurrent $folder 'def' | Should Be $false
+    }
+
+    It 'rejects a library whose licenses are not next to it' {
+        Remove-Item (Join-Path $folder 'LICENSE.icu')
+        Test-NativeLibraryCurrent $folder 'abc' | Should Be $false
     }
 
     It 'rejects a library without a key, and a key without a library' {

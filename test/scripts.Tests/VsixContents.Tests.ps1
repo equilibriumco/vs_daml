@@ -1,10 +1,20 @@
 Add-Type -AssemblyName System.IO.Compression
 Import-Module (Join-Path $PSScriptRoot '..\..\scripts\lib\VsixContents.psm1') -Force
 
+# The least of a PE file: the DOS header, which points at the PE signature, and the machine after it.
+function Add-NativeLibrary($Zip, [string] $Name, [int] $Machine) {
+    $bytes = [byte[]]::new(128)
+    $bytes[0] = 0x4D; $bytes[1] = 0x5A; $bytes[0x3C] = 64
+    $bytes[64] = 0x50; $bytes[65] = 0x45
+    [BitConverter]::GetBytes([uint16]$Machine).CopyTo($bytes, 68)
+    $stream = $Zip.CreateEntry($Name).Open()
+    try { $stream.Write($bytes, 0, $bytes.Length) } finally { $stream.Dispose() }
+}
+
 # Files maps an entry name to a file whose bytes go in; Pkgdef is the pkgdef's text.
 function New-TestVsix([string] $Path, [string[]] $ExtraEntries = @(), [string] $Version = '0.2.0.0', [string[]] $Without = @(), [string] $Id = 'Equilibrium.Daml.VisualStudio',
     [hashtable] $Files = @{}, [string] $Pkgdef = '', [string] $Range = '[17.14,)', [string[]] $Architectures = @('amd64'),
-    [string] $EditorRange = '[18.0,)') {
+    [string] $EditorRange = '[18.0,)', [int] $NativeMachine = 0x8664) {
     $zip = [IO.Compression.ZipFile]::Open($Path, [IO.Compression.ZipArchiveMode]::Create)
     try {
         $arch = ($Architectures | ForEach-Object { "<ProductArchitecture>$_</ProductArchitecture>" }) -join ''
@@ -13,9 +23,12 @@ function New-TestVsix([string] $Path, [string[]] $ExtraEntries = @(), [string] $
         $prerequisites = if ($EditorRange) { '<Prerequisites><Prerequisite Id="Microsoft.VisualStudio.Component.CoreEditor" Version="' + $EditorRange + '" /></Prerequisites>' } else { '' }
         try { $writer.Write('<PackageManifest><Metadata><Identity Id="' + $Id + '" Version="' + $Version + '" /></Metadata><Installation><InstallationTarget Id="Microsoft.VisualStudio.Community" Version="' + $Range + '">' + $arch + '</InstallationTarget></Installation>' + $prerequisites + '</PackageManifest>') }
         finally { $writer.Dispose() }
-        $required = @('[Content_Types].xml', 'Equilibrium.Daml.VisualStudio.dll', 'Equilibrium.Daml.VisualStudio.Core.dll', 'Equilibrium.Daml.VisualStudio.LanguageServer.dll', 'Equilibrium.Daml.Build.Core.dll', 'LICENSE', 'NOTICE')
+        $required = @('[Content_Types].xml', 'Equilibrium.Daml.VisualStudio.dll', 'Equilibrium.Daml.VisualStudio.Core.dll', 'Equilibrium.Daml.VisualStudio.LanguageServer.dll', 'Equilibrium.Daml.VisualStudio.TreeSitter.dll', 'Equilibrium.Daml.Build.Core.dll', 'LICENSE', 'NOTICE', 'native/x64/LICENSE.tree-sitter', 'native/x64/LICENSE.icu')
         foreach ($name in @($required | Where-Object { $_ -notin $Without }) + $ExtraEntries) {
             $zip.CreateEntry($name) | Out-Null
+        }
+        if ('native/x64/daml_ts.dll' -notin $Without) {
+            Add-NativeLibrary $zip 'native/x64/daml_ts.dll' $NativeMachine
         }
         if ('Equilibrium.Daml.VisualStudio.pkgdef' -notin $Without) {
             $writer = [IO.StreamWriter]::new($zip.CreateEntry('Equilibrium.Daml.VisualStudio.pkgdef').Open())
@@ -70,6 +83,35 @@ Describe 'Release VSIX contents' {
         $problems.Count | Should Be 2
         ($problems -join ';') | Should Match 'missing LICENSE'
         ($problems -join ';') | Should Match 'missing NOTICE'
+    }
+
+    It 'rejects a VSIX without the native parser or the licenses of what is in it' {
+        New-TestVsix $script:vsix -Without 'native/x64/daml_ts.dll', 'native/x64/LICENSE.icu'
+        $problems = @(Test-Vsix $script:vsix)
+        $problems.Count | Should Be 2
+        ($problems -join ';') | Should Match 'missing native/x64/daml_ts.dll'
+        ($problems -join ';') | Should Match 'missing native/x64/LICENSE.icu'
+    }
+
+    It 'rejects a native parser for another architecture' {
+        New-TestVsix $script:vsix -NativeMachine 0xAA64
+        $problems = @(Test-Vsix $script:vsix)
+        $problems.Count | Should Be 1
+        $problems[0] | Should Match 'daml_ts.dll is for machine 0xAA64, expected x64'
+    }
+
+    It 'rejects a native library it doesn''t know, and the parser in another place' {
+        New-TestVsix $script:vsix
+        $zip = [IO.Compression.ZipFile]::Open($script:vsix, [IO.Compression.ZipArchiveMode]::Update)
+        try {
+            Add-NativeLibrary $zip 'native/x64/other.dll' 0x8664
+            Add-NativeLibrary $zip 'daml_ts.dll' 0x8664
+        }
+        finally { $zip.Dispose() }
+        $problems = @(Test-Vsix $script:vsix)
+        $problems.Count | Should Be 2
+        ($problems -join ';') | Should Match "native/x64/other.dll isn't a .NET assembly"
+        ($problems -join ';') | Should Match "daml_ts.dll isn't a .NET assembly"
     }
 
     It 'rejects referenced-project symbols and assembly documentation' {

@@ -29,6 +29,19 @@ function Get-CodeBases([string] $Pkgdef) {
 # targets write. Tests pass a list of their own.
 $DefaultAllowed = @('YamlDotNet', 'Microsoft.Bcl.TimeProvider', 'Community.VisualStudio.Toolkit')
 
+# The native libraries we ship, by their path in the VSIX, which is where the code looks for them.
+$NativeLibraries = @('native/x64/daml_ts.dll')
+$MachineAmd64 = 0x8664
+
+# The machine a PE file is for, or 0 when the file is no PE file.
+function Get-PeMachine([string] $Path) {
+    $bytes = [System.IO.File]::ReadAllBytes($Path)
+    if ($bytes.Length -lt 64 -or $bytes[0] -ne 0x4D -or $bytes[1] -ne 0x5A) { return 0 }
+    $header = [BitConverter]::ToInt32($bytes, 0x3C)
+    if ($header -lt 0 -or $header + 6 -gt $bytes.Length -or [BitConverter]::ToUInt32($bytes, $header) -ne 0x4550) { return 0 }
+    [BitConverter]::ToUInt16($bytes, $header + 4)
+}
+
 function Test-Vsix([string] $Path, [string] $ExpectedVersion, [string[]] $Allowed = $DefaultAllowed) {
     $problems = [System.Collections.Generic.List[string]]::new()
     $zip = [System.IO.Compression.ZipFile]::OpenRead($Path)
@@ -48,7 +61,16 @@ function Test-Vsix([string] $Path, [string] $ExpectedVersion, [string[]] $Allowe
         foreach ($dll in $zip.Entries | Where-Object { $_.Name -match '\.dll$' -and $_.Name -notmatch '^Equilibrium\.Daml\.' }) {
             $file = Join-Path $scratch $dll.Name
             [System.IO.Compression.ZipFileExtensions]::ExtractToFile($dll, $file, $true)
-            $identity = [System.Reflection.AssemblyName]::GetAssemblyName($file)
+            if ($dll.FullName -in $NativeLibraries) {
+                $machine = Get-PeMachine $file
+                if ($machine -ne $MachineAmd64) { $problems.Add(('{0} is for machine 0x{1:X4}, expected x64 (0x{2:X4})' -f $dll.FullName, $machine, $MachineAmd64)) }
+                continue
+            }
+            try { $identity = [System.Reflection.AssemblyName]::GetAssemblyName($file) }
+            catch [System.BadImageFormatException] {
+                $problems.Add("$($dll.FullName) isn't a .NET assembly, nor a native library this extension ships ($($NativeLibraries -join ', '))")
+                continue
+            }
             if ($identity.Name -notin $Allowed) { $problems.Add("$($dll.FullName) isn't one of the assemblies this extension ships ($($Allowed -join ', '))") }
             if (-not $codeBases.ContainsKey($identity.Name)) { $problems.Add("$($dll.FullName) has no codeBase entry in the pkgdef") }
             elseif ($codeBases[$identity.Name] -ne $identity.Version.ToString()) { $problems.Add("$($dll.FullName) is $($identity.Version) but its codeBase entry says $($codeBases[$identity.Name])") }
@@ -94,8 +116,10 @@ function Test-Vsix([string] $Path, [string] $ExpectedVersion, [string[]] $Allowe
         $problems.Add('CoreEditor prerequisite missing or has the wrong product range, expected [18.0,)')
     }
 
-    # The MIT notices of the libraries we bundle have to travel with them.
-    foreach ($own in 'Equilibrium.Daml.VisualStudio.dll', 'Equilibrium.Daml.VisualStudio.Core.dll', 'Equilibrium.Daml.VisualStudio.LanguageServer.dll', 'Equilibrium.Daml.Build.Core.dll', 'Equilibrium.Daml.VisualStudio.pkgdef', 'LICENSE', 'NOTICE') {
+    # The notices of the libraries we bundle have to travel with them.
+    $required = @('Equilibrium.Daml.VisualStudio.dll', 'Equilibrium.Daml.VisualStudio.Core.dll', 'Equilibrium.Daml.VisualStudio.LanguageServer.dll', 'Equilibrium.Daml.VisualStudio.TreeSitter.dll', 'Equilibrium.Daml.Build.Core.dll',
+        'Equilibrium.Daml.VisualStudio.pkgdef', 'LICENSE', 'NOTICE', 'native/x64/LICENSE.tree-sitter', 'native/x64/LICENSE.icu') + $NativeLibraries
+    foreach ($own in $required) {
         if ($own -notin $entries) { $problems.Add("missing $own") }
     }
     # Visual Studio loads its own copies of these; ours would shadow or conflict with them.

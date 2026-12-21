@@ -1,6 +1,6 @@
 {
   "name": "tree-sitter-daml",
-  "version": "0.1.0-dev.0",
+  "version": "0.2.0-dev.0",
   "description": "Daml grammar for tree-sitter, forked from tree-sitter-haskell",
   "license": "MIT",
   "private": true,

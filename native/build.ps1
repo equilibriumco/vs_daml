@@ -47,17 +47,10 @@ if (-not (Test-Path $parser) -or ($sources | Where-Object LastWriteTime -gt (Get
     }
 }
 
-# A stable Visual Studio 2026 with the C++ tools for every architecture asked for, else a preview.
-$components = @('Microsoft.VisualStudio.Component.VC.Tools.x86.x64')
-if ($Architecture -contains 'ARM64') { $components += 'Microsoft.VisualStudio.Component.VC.Tools.ARM64' }
-$vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
-$query = @('-latest', '-products', '*', '-version', '[18.0,19.0)', '-property', 'installationPath', '-requires') + $components
-$vs = (& $vswhere @query) ?? (& $vswhere -prerelease @query)
-if (-not $vs) { throw "No Visual Studio 2026 with the C++ tools for $($Architecture -join ' and ') found." }
-
-$cmake = Join-Path $vs 'Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe'
-if (-not (Test-Path $cmake)) { $cmake = (Get-Command cmake -ErrorAction SilentlyContinue)?.Source }
-if (-not $cmake) { throw 'No CMake: add "C++ CMake tools for Windows" to Visual Studio, or put cmake on PATH.' }
+Import-Module (Join-Path $PSScriptRoot '..\scripts\lib\NativeLibrary.psm1')
+$toolchain = Select-NativeToolchain $Architecture
+$vs = $toolchain.VisualStudio
+$cmake = $toolchain.CMake
 $ctest = Join-Path (Split-Path $cmake) 'ctest.exe'
 
 $machine = [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString()
@@ -74,6 +67,9 @@ foreach ($arch in $Architecture) {
     else {
         Write-Warning "$arch built, not run: this machine is $machine."
     }
+    # What is compiled into the library besides the grammar: the runtime, and the ICU headers in it.
+    Copy-Item (Join-Path $dir 'tree-sitter\LICENSE') (Join-Path $dir 'Release\LICENSE.tree-sitter')
+    Copy-Item (Join-Path $dir 'tree-sitter\lib\src\unicode\LICENSE') (Join-Path $dir 'Release\LICENSE.icu')
     "Built $(Join-Path $dir 'Release\daml_ts.dll')"
 
     if ($Package) {
@@ -83,7 +79,7 @@ foreach ($arch in $Architecture) {
         Copy-Item (Join-Path $dir 'Release\daml_ts.*') $stage -Include *.dll, *.pdb, *.lib
         Copy-Item (Join-Path $dir 'tree-sitter\lib\include\tree_sitter\api.h'), (Join-Path $PSScriptRoot 'include\tree_sitter\tree-sitter-daml.h') $headers
         Copy-Item (Join-Path $grammar 'LICENSE') $stage
-        Copy-Item (Join-Path $dir 'tree-sitter\LICENSE') (Join-Path $stage 'LICENSE.tree-sitter')
+        Copy-Item (Join-Path $dir 'Release\LICENSE.tree-sitter'), (Join-Path $dir 'Release\LICENSE.icu') $stage
         # The runtime in the library is the pinned release with these changes; they go out with it.
         $patches = Join-Path $PSScriptRoot '..\grammar\runtime-patches'
         if (Test-Path $patches) { Copy-Item $patches (Join-Path $stage 'runtime-patches') -Recurse }

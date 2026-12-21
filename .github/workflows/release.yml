@@ -42,7 +42,8 @@ jobs:
         with:
           global-json-file: global.json
 
-      # The build makes daml_ts.dll, whose parser the pinned tree-sitter CLI generates.
+      # The build makes daml_ts.dll, whose parser the pinned tree-sitter CLI generates. No cache
+      # here: a release is built from its sources alone.
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
