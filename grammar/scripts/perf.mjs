@@ -7,7 +7,9 @@
 // --time` process: its "Parse" time is the full parse, and with `--edits` its "Edit" time covers
 // applying the edit to the tree and the text and parsing again incrementally.
 //
-//   node grammar/scripts/perf.mjs [--runs N]    exit code 1 when a median is over its budget
+//   node grammar/scripts/perf.mjs [--runs N] [--native]    exit code 1 when a median is over its budget
+//
+// With --native the times are those of daml_ts.dll, the library an editor loads (parsers.mjs).
 //
 // Timings need a quiet machine; on a shared CI runner they are only a rough guide.
 import { spawnSync } from 'node:child_process';
@@ -15,11 +17,12 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { toCliEdit } from './edit-properties.mjs';
+import { chosenParser, parserName } from './parsers.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = join(here, '..', '..');
 const packageDir = join(here, '..', 'tree-sitter-daml');
-const binary = join(packageDir, 'node_modules', 'tree-sitter-cli', process.platform === 'win32' ? 'tree-sitter.exe' : 'tree-sitter');
+const binary = chosenParser();
 export const fixture = join(repoRoot, 'test', 'fixtures', 'perf', 'large-5k.daml');
 
 export const budgets = { parseMs: 40, editMs: 6 };
@@ -100,7 +103,7 @@ function main() {
     parse: { median: median(parses), p95: percentile(parses, 95) },
     edits: edits.map(e => ({ name: e.name, median: median(e.times), p95: percentile(e.times, 95) })),
   }, budgets);
-  console.log(`${lineCount(text)} lines, ${runs} runs of each edit (${parses.length} full parses):`);
+  console.log(`${lineCount(text)} lines parsed by ${parserName(binary)}, ${runs} runs of each edit (${parses.length} full parses):`);
   for (const r of results) {
     console.log(`  ${r.passed ? 'ok  ' : 'OVER'} ${r.name.padEnd(34)} median ${r.median.toFixed(2).padStart(7)} ms  p95 ${r.p95.toFixed(2).padStart(7)} ms  budget ${r.budget} ms`);
   }

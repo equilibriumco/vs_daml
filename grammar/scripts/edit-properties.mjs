@@ -29,17 +29,21 @@
 //   node grammar/scripts/edit-properties.mjs --through-errors [--cases N] [--seed S]
 // Failure examples print a --replay command to run from the repository root. Its base64url
 // payload keeps paths, quotes and multiline edits out of shell syntax.
+//
+// With --native everything is parsed by daml_ts.dll instead of the CLI (parsers.mjs): the library
+// an editor loads, whose runtime carries our patches.
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { chosenParser, nativeParser, parserName } from './parsers.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = join(here, '..', '..');
 const packageDir = join(here, '..', 'tree-sitter-daml');
 const corpusDir = join(here, '..', 'test', 'real-world');
-const binary = join(packageDir, 'node_modules', 'tree-sitter-cli', process.platform === 'win32' ? 'tree-sitter.exe' : 'tree-sitter');
+const binary = chosenParser();
 
 /** A small seeded generator (mulberry32), so a failing case can be run again. */
 export function randomGenerator(seed) {
@@ -308,7 +312,7 @@ export function groupFailures(failures) {
 /** A command that passes the failure's exact edits to tree-sitter without shell quoting. */
 export function replayCommand({ file, broke, back }) {
   const payload = Buffer.from(JSON.stringify({ file, edits: [...broke, ...back] })).toString('base64url');
-  return `node grammar/scripts/edit-properties.mjs --replay ${payload}`;
+  return `node grammar/scripts/edit-properties.mjs --replay ${payload}${binary === nativeParser ? ' --native' : ''}`;
 }
 
 /**
@@ -395,7 +399,7 @@ function main() {
   if (process.argv.includes('--through-errors')) {
     const result = checkThroughErrors({ files, seed, cases });
     failures = result.failures;
-    console.log(`${result.cases} cases through a text with errors over ${files.length} files, seed ${seed}: ${result.ways} ways back compared ` +
+    console.log(`${result.cases} cases through a text with errors over ${files.length} files, parsed by ${parserName(binary)}, seed ${seed}: ${result.ways} ways back compared ` +
       `(${result.tooLong} retyping(s) too long for a command line left out), ${result.tolerated} with node ends apart by whitespace only; ${failures.length} failure(s)`);
     for (const group of groupFailures(failures)) {
       const { way } = group.example;
@@ -404,7 +408,7 @@ function main() {
   } else {
     const result = checkCases({ files, seed, cases });
     failures = result.failures;
-    console.log(`${cases} cases over ${files.length} files, seed ${seed}: ${result.exact} compared exactly, ${result.withErrors} left errors, ` +
+    console.log(`${cases} cases over ${files.length} files, parsed by ${parserName(binary)}, seed ${seed}: ${result.exact} compared exactly, ${result.withErrors} left errors, ` +
       `${result.tolerated} comparison(s) with node ends apart by whitespace only; ${failures.length} failure(s)`);
   }
   for (const f of failures) console.error(JSON.stringify(f));

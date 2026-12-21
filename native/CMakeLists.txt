@@ -126,6 +126,12 @@ target_compile_definitions(smoke PRIVATE
   DAML_TS_VERSION_PATCH=${PROJECT_VERSION_PATCH})
 target_compile_options(smoke PRIVATE /W4 /WX /utf-8)
 
+# `tree-sitter parse` for the grammar's scripts, through this library instead of the CLI's runtime.
+add_executable(daml_parse test/parse.c)
+target_link_libraries(daml_parse PRIVATE daml_ts)
+target_compile_definitions(daml_parse PRIVATE _CRT_SECURE_NO_WARNINGS)
+target_compile_options(daml_parse PRIVATE /W4 /WX /utf-8)
+
 # The test runs only where the machine can run what was built: ARM64 is cross-compiled on x64.
 enable_testing()
 string(REPLACE "AMD64" "x64" host "${CMAKE_HOST_SYSTEM_PROCESSOR}")

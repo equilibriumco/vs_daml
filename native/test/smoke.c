@@ -1,6 +1,7 @@
 // Smoke test of daml_ts.dll through its exports: the runtime takes the language, a contract
-// template parses into the nodes the queries rely on, an edit parses incrementally, a query finds
-// what the edit changed, and what the API allocates for the caller can be freed by the caller.
+// template parses into the nodes the queries rely on, an edit parses incrementally and reuses what
+// it didn't touch, a query finds what the edit changed, and what the API allocates for the caller
+// can be freed by the caller.
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -103,8 +104,8 @@ static void check_bind_suffix_undo(TSParser *parser) {
 
 // An error at the top of the file leaves the layout scanner in a state that puts the final #endif
 // inside the instance body. Undoing the error moves it back out: both trees are right for their
-// text, and the changed ranges between them must cover the #endif line. The runtime we build is
-// patched for this; its upstream version declared the enclosing declarations identical.
+// text, and the changed ranges between them must cover the #endif line. Before tree-sitter 0.27.3
+// the runtime declared the enclosing declarations identical.
 static void check_changed_ranges_after_recovery(TSParser *parser) {
   const char original[] = "\ninstance A where\n  a = a\n\n#if\n  a = a\n#endif\n";
   char text[sizeof original + 1];
@@ -133,6 +134,69 @@ static void check_changed_ranges_after_recovery(TSParser *parser) {
   ts_tree_delete(restored);
   ts_tree_delete(broken);
   ts_tree_delete(tree);
+}
+
+static unsigned lexed_tokens;
+
+static void count_lexed_tokens(void *payload, TSLogType type, const char *message) {
+  (void)payload;
+  if (type == TSLogTypeParse && strncmp(message, "lexed_lookahead ", 16) == 0) lexed_tokens++;
+}
+
+// A letter typed in a statement of a `do` block, twenty scripts into a file of forty. The line
+// below starts with a token of no width that changes the scanner's state, and the old nodes after
+// it were made in the state it leaves. The upstream runtime compares them with the state before
+// that token, finds a difference and drops them whole, one after another to the end of the file:
+// half the file is lexed again. The runtime we build goes into such a node instead.
+static void check_edit_reuses_what_follows(TSParser *parser) {
+  static const char script[] =
+      "setup : Script ()\n"
+      "setup = script do\n"
+      "  alice <- allocateParty \"Alice\"\n"
+      "  bob <- allocateParty \"Bob\"\n"
+      "  cid <- submit alice do\n"
+      "    createCmd Asset with issuer = alice; owner = alice; name = \"gold\"\n"
+      "  newCid <- submit alice do\n"
+      "    exerciseCmd cid Give with newOwner = bob\n"
+      "  asset <- queryContractId bob newCid\n"
+      "  assert (isSome asset)\n"
+      "  pure ()\n"
+      "\n";
+  enum { scripts = 40 };
+  static const char header[] = "module Scripts where\n\n";
+  size_t unit = strlen(script);
+  // One byte more than the text: the typed letter.
+  char *text = malloc(strlen(header) + scripts * unit + 2);
+  memcpy(text, header, strlen(header));
+  for (int i = 0; i < scripts; i++) memcpy(text + strlen(header) + i * unit, script, unit + 1);
+
+  ts_parser_set_logger(parser, (TSLogger){NULL, count_lexed_tokens});
+  lexed_tokens = 0;
+  TSTree *tree = ts_parser_parse_string(parser, NULL, text, (uint32_t)strlen(text));
+  unsigned whole = lexed_tokens;
+  check(!ts_node_has_error(ts_tree_root_node(tree)), "the scripts parse without errors");
+
+  const char *statement = strstr(text + strlen(header) + (scripts / 2) * unit, "queryContractId bob");
+  edit_text(tree, text, (uint32_t)(statement - text) + (uint32_t)strlen("queryContractId bob"), 0, "x", 1);
+  lexed_tokens = 0;
+  TSTree *edited = ts_parser_parse_string(parser, tree, text, (uint32_t)strlen(text));
+  unsigned again = lexed_tokens;
+  ts_parser_set_logger(parser, (TSLogger){NULL, NULL});
+
+  TSTree *fresh = ts_parser_parse_string(parser, NULL, text, (uint32_t)strlen(text));
+  char *expected = ts_node_string(ts_tree_root_node(fresh));
+  char *actual = ts_node_string(ts_tree_root_node(edited));
+  check(strcmp(actual, expected) == 0, "the tree after a typed letter is the tree a parse from scratch gives");
+  if (again * 10 >= whole) {
+    fprintf(stderr, "a typed letter made the parser lex %u of %u tokens again\n", again, whole);
+  }
+  check(again * 10 < whole, "a typed letter leaves the statements and scripts after it reused");
+  free(expected);
+  free(actual);
+  ts_tree_delete(fresh);
+  ts_tree_delete(edited);
+  ts_tree_delete(tree);
+  free(text);
 }
 
 int main(void) {
@@ -194,6 +258,7 @@ int main(void) {
   check_layout_undo(parser);
   check_bind_suffix_undo(parser);
   check_changed_ranges_after_recovery(parser);
+  check_edit_reuses_what_follows(parser);
   ts_parser_delete(parser);
 
   if (version != NULL) {

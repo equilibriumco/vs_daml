@@ -40,9 +40,8 @@ jobs:
       - name: Generate the parser
         run: npx tree-sitter generate
 
-      # The corpus tests with a new random seed every run, reported but not failing the run: the
-      # preprocessor changed-range case still fails with the CLI's unpatched runtime outside the
-      # fixed-seed gate.
+      # The corpus tests with a new random seed every run, reported but not failing the run: random
+      # seeds can hit the undo-after-recovery limitation the grammar inherits (UPSTREAM.md).
       # Targeted regressions for the repaired scanner cases run in the script test suite.
       - name: Fuzz the corpus tests with a random seed (report only)
         run: |

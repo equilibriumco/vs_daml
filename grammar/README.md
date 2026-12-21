@@ -8,7 +8,7 @@ published, is [`tree-sitter-daml/`](tree-sitter-daml/README.md); this folder hol
 | `tree-sitter-daml/` | The grammar package: `grammar.js` (upstream's rules in `grammar/*.js`, Daml's in `grammar/daml.js`), the external scanner `src/scanner.c`, `queries/`, tests (`test/corpus`, `test/highlight`, `test/tags`, `test/queries`). MIT. |
 | `UPSTREAM.md` | The tree-sitter-haskell commit the fork starts from, what was changed, how to take upstream changes. |
 | `tree-sitter-runtime.txt` | The tree-sitter runtime built into the fuzzer and the native library: the release of the CLI pinned in `tree-sitter-daml/package.json`. |
-| `runtime-patches/` | Changes to that runtime which every build of it applies; each patch says what it fixes and when it can go. There are none at the moment, so the folder isn't there. |
+| `runtime-patches/` | Changes to that runtime which every build of it applies; each patch says what it fixes and when it can go. One at the moment, `descend-on-scanner-state-mismatch.patch`: after an edit the parser goes into an old node whose scanner state differs instead of dropping it whole. The CLI parses with the runtime as released, without them. |
 | `docs/nodes.md` | The nodes Daml adds and their fields: the contract for queries and editors. |
 | `docs/corpus.md`, `corpus-sources.psd1`, `corpus-exceptions.json` | The real-world corpus: pinned sources, the gate's last report, the files allowed to fail and why. |
 | `docs/baseline.md` | What the unchanged Haskell grammar made of the corpus, before any Daml rule. |
@@ -17,7 +17,7 @@ published, is [`tree-sitter-daml/`](tree-sitter-daml/README.md); this folder hol
 | `scripts/` | Node scripts with their tests (`*.test.mjs`), below. |
 | `fuzz/` | The libFuzzer harness and its builds. |
 | `editors/` | Setups for Neovim, Helix and Zed; the Helix and Zed queries generated from `queries/`. |
-| `../native/` | `daml_ts.dll`: the runtime and the grammar in one Windows library (x64, ARM64). |
+| `../native/` | `daml_ts.dll`: the runtime and the grammar in one Windows library (x64, ARM64). Its build also makes `daml_parse.exe`, which parses through that library the way `tree-sitter parse` does, for the scripts' `--native`. |
 
 ## Commands
 
@@ -32,13 +32,14 @@ node grammar/scripts/corpus-gate.mjs                             # ≥ 99% of th
 node grammar/scripts/edit-properties.mjs --cases 1000 --seed N   # incremental parsing after random edits = a full parse
 node grammar/scripts/edit-properties.mjs --through-errors --cases 1000 --seed N   # the same through a broken text: undone, and retyped
 node grammar/scripts/perf.mjs                                    # parsing speed against its budgets, on a quiet machine
+node grammar/scripts/perf.mjs --native                           # perf.mjs and edit-properties.mjs: the same through daml_ts.dll (after native/build.ps1)
 node grammar/scripts/reuse-report.mjs --out grammar/docs/performance.md   # what an edit makes the parser read again, from its log
 node grammar/scripts/typing-errors.mjs --check                   # unfinished files: share in error against the baseline (--update rewrites it)
 node grammar/scripts/query-snapshots.mjs --update                # rewrites the folds/indents snapshots; review the diff
 node grammar/scripts/editor-queries.mjs --update                 # regenerates the Helix and Zed queries from queries/
 pwsh grammar/fuzz/build.ps1                                      # the fuzzer with ASan (MSVC); Linux: grammar/fuzz/build.sh with UBSan
 node grammar/scripts/fuzz-seeds.mjs <dir>                        # seeds for it: corpus tests and the real-world files
-pwsh native/build.ps1 [-Package]                                 # daml_ts.dll for x64 and ARM64, its smoke test, release zips
+pwsh native/build.ps1 [-Package]                                 # daml_ts.dll for x64 and ARM64, its smoke test, daml_parse.exe, release zips
 ```
 
 ## What keeps the grammar honest
@@ -61,6 +62,12 @@ pwsh native/build.ps1 [-Package]                                 # daml_ts.dll f
   `typing-errors-baseline.json` (run by hand; it needs the collected corpus).
 - **Fuzzing:** every seed, then random inputs, through parsing, edits and incremental parsing
   under AddressSanitizer and UndefinedBehaviorSanitizer, with the same properties as above.
+- **The library that ships:** `daml_ts.dll` and the fuzzer are built with the runtime patches; the
+  CLI, and so everything above that runs on it, is not. The fuzzer's properties therefore hold for
+  the patched runtime. `edit-properties.mjs --native` and `perf.mjs --native` run the edit
+  properties and the speed check through the library (by hand, on Windows), and the library's smoke
+  test replays the corrected regressions and checks that a typed letter leaves what follows it
+  reused.
 - **Speed:** 5 000 lines parse in ≤ 40 ms and an edit reparses in ≤ 6 ms (medians, on a quiet
   machine). An edit is cheap because the scanner tells the parser what a `do` statement or a plain
   declaration is, so the parser seldom holds several readings and can reuse the old nodes.

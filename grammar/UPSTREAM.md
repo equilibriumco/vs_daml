@@ -170,7 +170,7 @@ Replay in the grammar directory:
 `TREE_SITTER_SEED=987 npx tree-sitter fuzz --iterations 1 -i "cpp: newline after decl in layout with one-way if"`.
 PowerShell uses `$env:TREE_SITTER_SEED='987'` before the command.
 
-## Whole nodes skipped after an edit (tree-sitter runtime)
+## Whole nodes skipped after an edit (tree-sitter runtime, patched in what we build)
 
 Seen once the parser stopped reading statements several ways at once (which had kept it from
 reusing anything nearby, and so hid this). After an edit the runtime marks as changed every token
@@ -180,15 +180,25 @@ state (the end of a bracket's context, the end of a layout), the old node that s
 position is compared with the scanner's state before that token is lexed again: not equal, and
 `ts_parser__reuse_node` then skips the node whole instead of going into it. That node is often
 the rest of a block, and the nodes after it follow for the same reason. So an edit above a line
-with brackets can still make the parser lex to the end of the block or further: in real files a
-typed letter costs 2.6% of the tokens at the median and 8% at the 90th percentile, with single
-cases up to two thirds of a file (before the change: 28% at the median, 47% at the 90th).
+with brackets makes the parser lex to the end of the block or further: with the runtime as
+released, a typed letter in a real file costs 2.6% of the tokens at the median and 8.4% at the
+90th percentile, with single cases up to two thirds of a file, and half of a file that is only
+`do` scripts.
 
 The scanner can't prevent it (`newline_last` removes the most frequent case, a statement or
-declaration on the next line). Going into the node where the states differ, as the runtime does
-for a node with changes, would; that is a change to `lib/src/parser.c` to propose upstream, or a
-patch in `runtime-patches/` for the runtimes we build (the CLI, and so the tests and `perf.mjs`,
-would not have it).
+declaration on the next line). `runtime-patches/descend-on-scanner-state-mismatch.patch` does: the
+parser goes into the node where the states differ, as it does for a node an edit touched, so only
+the first token is lost and the nodes after it are compared one by one. The fuzzer and
+`daml_ts.dll` are built with it. For the same 80 edits in real files: 2.4% at the median, 4.8%
+at the 90th percentile, 12.8% at most, never more than without the patch; the file of scripts
+2.4% instead of 49.5%. `docs/performance.md` has both counts side by side.
+
+The CLI's runtime is the release, so `tree-sitter test`, `tree-sitter fuzz` and the scripts run
+without the patch unless they are given `--native`. What checks the patched runtime: the fuzzer
+(incremental parse equal to a full parse, and undo, under the sanitizers), `edit-properties.mjs
+--native`, and the library's smoke test, which fails when a typed letter makes the parser lex a
+tenth of a file of scripts again. That test also says when the patch can go: when it passes with
+a release as it is. Upstream has the same lines on master (2026-12-21) and no report of this.
 
 ## Reuse after error recovery (inherited limitation)
 

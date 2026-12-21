@@ -79,12 +79,17 @@ test('the report names every edit with its share of tokens lexed again', () => {
     cli: '0.27.3',
     lines: 5050,
     fixtureRuns: [{ name: 'a letter typed', full, edit: { kind: 'edit', tokens: 50, reused: 7, fragile: 9, refused: 2, steps: 90, forkedSteps: 30 } }],
-    kindRuns: [{ name: 'scripts', full, edit: { kind: 'edit', tokens: 150, reused: 1, fragile: 30, refused: 0, steps: 300, forkedSteps: 200 } }],
+    kindRuns: [{
+      name: 'scripts', full,
+      edit: { kind: 'edit', tokens: 150, reused: 1, fragile: 30, refused: 0, steps: 300, forkedSteps: 200 },
+      library: { kind: 'edit', tokens: 10, reused: 4, fragile: 30, refused: 5, steps: 20, forkedSteps: 0 },
+    }],
     sizes: { states: 17910, largeStates: 3259, symbols: 598, parserBytes: 27857047, libraryBytes: undefined },
   });
 
-  assert.match(text, /\| a letter typed \| 50 \| 200 \| 25\.0% \| 7 \| 9 \| 2 \|/);
-  assert.match(text, /\| scripts \| 150 \| 200 \| 75\.0% \| 30 \|/);
+  // The last column is the same edit through the library; here only the second run has it.
+  assert.match(text, /\| a letter typed \| 50 \| 200 \| 25\.0% \| 7 \| 9 \| 2 \| not built \|/);
+  assert.match(text, /\| scripts \| 150 \| 200 \| 75\.0% \| 30 \| 25\.0% \| 10 \(5\.0%\) \|/);
   assert.match(text, /100 of 400 \(25\.0%\)/);
   assert.match(text, /\| States \| 17910 \|/);
   assert.match(text, /\| `parser\.c` \| 26\.6 MiB \|/);

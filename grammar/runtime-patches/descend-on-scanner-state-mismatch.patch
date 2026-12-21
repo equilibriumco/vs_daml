@@ -1,0 +1,43 @@
+tree-sitter 0.27.3: go into an old node whose scanner state differs, instead of past it
+
+When the parser looks for an old node to reuse, it compares the external scanner's state
+before that node in the old tree with the scanner's state now. Where they differ,
+ts_parser__reuse_node moves past the whole node. But the state is compared where the node
+starts, and that says nothing about the nodes inside it that start further on.
+
+It goes wrong after a token of no width that changes the scanner's state (the end of a
+layout, the end of a bracket's context), when that token was touched by an edit and is
+lexed again. The old nodes after it were made in the state the token leaves. The parser
+reaches them before it has lexed the token, in the state before it: a difference, and the
+node is dropped whole. That node is often the rest of a block, and the nodes after it go
+the same way, each compared with a state the parser isn't in. So a letter typed above such
+a line makes the parser lex to the end of the block or of the file: half of a file of
+`do` scripts for a letter typed in its middle.
+
+With this change the parser goes into the node, as it does for a node an edit touched.
+The inner nodes that start at the same place differ the same way, down to the first token,
+which is passed; the nodes that start after it are compared one by one when the parser
+gets to them, under the same conditions as any other old node. The same file: 2.4% of its
+tokens lexed again instead of 49.5%.
+
+Not upstream as of 2026-12-21 (master has the same lines). Drop this patch when
+tree-sitter-runtime.txt moves to a release that goes into such a node itself; the smoke
+test of daml_ts.dll (a typed letter leaves the statements after it reused) says whether
+it does.
+
+diff --git a/lib/src/parser.c b/lib/src/parser.c
+--- a/lib/src/parser.c
++++ b/lib/src/parser.c
+@@ -803,7 +803,11 @@ static Subtree ts_parser__reuse_node(
+ 
+     if (!ts_subtree_external_scanner_state_eq(self->reusable_node.last_external_token, last_external_token)) {
+       LOG("reusable_node_has_different_external_scanner_state symbol:%s", TREE_NAME(result));
+-      reusable_node_advance(&self->reusable_node);
++      // The state differs where this node starts, which says nothing about the nodes inside it
++      // that start further on: each is compared again when the parser gets there.
++      if (!reusable_node_descend(&self->reusable_node)) {
++        reusable_node_advance(&self->reusable_node);
++      }
+       continue;
+     }
+ 

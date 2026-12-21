@@ -8,7 +8,8 @@
 //
 // Counted: the edits perf.mjs times, on its 5 000-line file; one typed letter in the middle of a
 // file made of one kind of code; how often a full parse holds more than one reading; and the size
-// of the generated parser.
+// of the generated parser. Each edit is counted with the CLI and, when daml_ts.dll is built, with
+// that library too: its runtime carries our patches, the CLI's doesn't (parsers.mjs).
 //
 //   node grammar/scripts/reuse-report.mjs [--out grammar/docs/performance.md]
 import { spawnSync } from 'node:child_process';
@@ -18,11 +19,11 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { toCliEdit } from './edit-properties.mjs';
 import { editAt, fixture, lineCount, typicalEdits } from './perf.mjs';
+import { cli as binary, nativeParser } from './parsers.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = join(here, '..', '..');
 const packageDir = join(here, '..', 'tree-sitter-daml');
-const binary = join(packageDir, 'node_modules', 'tree-sitter-cli', process.platform === 'win32' ? 'tree-sitter.exe' : 'tree-sitter');
 
 const startsParse = { new_parse: 'full', parse_after_edit: 'edit' };
 const refusals = ['cant_reuse_node ', 'cant_reuse_node_has_changes ', 'reusable_node_has_different_external_scanner_state '];
@@ -110,13 +111,13 @@ export function repeated(kind, times) {
   return { text, edit: toCliEdit(text, { position, delete: 0, insert: kind.insert }) };
 }
 
-/** Parses `text`, applies the CLI `edit` and parses again; returns the parser's log of both. */
-export function parseLog(text, edit) {
+/** Parses `text`, applies the CLI `edit` and parses again; returns the log of both from `parser`. */
+export function parseLog(text, edit, parser = binary) {
   const work = mkdtempSync(join(tmpdir(), 'daml-reuse-'));
   try {
     const file = join(work, 'source.daml');
     writeFileSync(file, text);
-    const run = spawnSync(binary, ['parse', file, '--quiet', '-d', 'normal', '--edits', edit], { cwd: packageDir, encoding: 'utf8', maxBuffer: 1 << 29 });
+    const run = spawnSync(parser, ['parse', file, '--quiet', '-d', 'normal', '--edits', edit], { cwd: packageDir, encoding: 'utf8', maxBuffer: 1 << 29 });
     if (run.status === null || run.error) {
       throw new Error(`tree-sitter parse failed: ${run.error ?? run.signal}`);
     }
@@ -128,6 +129,8 @@ export function parseLog(text, edit) {
 }
 
 const percent = (part, whole) => `${(100 * part / whole).toFixed(1)}%`;
+// The same edit through the library: its tokens lexed again and their share of the full parse.
+const inLibrary = r => (r.library ? `${r.library.tokens} (${percent(r.library.tokens, r.full.tokens)})` : 'not built');
 const mebibytes = bytes => (bytes === undefined ? 'not built' : `${(bytes / 1048576).toFixed(1)} MiB`);
 
 /** The report as it is kept in grammar/docs/performance.md. */
@@ -140,15 +143,19 @@ export function markdown({ cli, lines, fixtureRuns, kindRuns, sizes }) {
     `Counts from the parser's own log (tree-sitter CLI ${cli}), so they are the same on every machine. The`,
     'timings these counts explain are measured by `node grammar/scripts/perf.mjs`.',
     '',
+    'The CLI parses with the upstream runtime. `daml_ts.dll`, the library an editor loads, is built with our',
+    'patches to it (`grammar/runtime-patches/`), so the last column of each table counts the same edit through',
+    'that library: the tokens it lexed again and their share.',
+    '',
     '## After a typical edit',
     '',
     `The ${lines}-line file of the speed check (\`test/fixtures/perf/large-5k.daml\`). An old node is reused,`,
     'or not: because it is *fragile* (built while the parser weighed several readings), or for another',
     'reason (the edit touched it, the scanner\'s state differs, it doesn\'t fit the parser\'s state).',
     '',
-    '| Edit | Tokens lexed again | Of | Share | Nodes reused | Fragile | Refused otherwise |',
-    '|---|---:|---:|---:|---:|---:|---:|',
-    ...fixtureRuns.map(r => `| ${r.name} | ${r.edit.tokens} | ${r.full.tokens} | ${percent(r.edit.tokens, r.full.tokens)} | ${r.edit.reused} | ${r.edit.fragile} | ${r.edit.refused} |`),
+    '| Edit | Tokens lexed again | Of | Share | Nodes reused | Fragile | Refused otherwise | In `daml_ts.dll` |',
+    '|---|---:|---:|---:|---:|---:|---:|---:|',
+    ...fixtureRuns.map(r => `| ${r.name} | ${r.edit.tokens} | ${r.full.tokens} | ${percent(r.edit.tokens, r.full.tokens)} | ${r.edit.reused} | ${r.edit.fragile} | ${r.edit.refused} | ${inLibrary(r)} |`),
     '',
     `A full parse of that file holds more than one reading in ${full.forkedSteps} of ${full.steps} (${percent(full.forkedSteps, full.steps)}) of its steps.`,
     '',
@@ -156,9 +163,9 @@ export function markdown({ cli, lines, fixtureRuns, kindRuns, sizes }) {
     '',
     'One letter typed in the middle of a file that is one piece of code fifty times over.',
     '',
-    '| Code | Tokens lexed again | Of | Share | Fragile | Steps with several readings (full parse) |',
-    '|---|---:|---:|---:|---:|---:|',
-    ...kindRuns.map(r => `| ${r.name} | ${r.edit.tokens} | ${r.full.tokens} | ${percent(r.edit.tokens, r.full.tokens)} | ${r.edit.fragile} | ${percent(r.full.forkedSteps, r.full.steps)} |`),
+    '| Code | Tokens lexed again | Of | Share | Fragile | Steps with several readings (full parse) | In `daml_ts.dll` |',
+    '|---|---:|---:|---:|---:|---:|---:|',
+    ...kindRuns.map(r => `| ${r.name} | ${r.edit.tokens} | ${r.full.tokens} | ${percent(r.edit.tokens, r.full.tokens)} | ${r.edit.fragile} | ${percent(r.full.forkedSteps, r.full.steps)} | ${inLibrary(r)} |`),
     '',
     '## The generated parser',
     '',
@@ -173,13 +180,17 @@ export function markdown({ cli, lines, fixtureRuns, kindRuns, sizes }) {
   ].join('\n');
 }
 
-function counted(name, text, edit) {
-  const run = parseLog(text, edit);
-  if (run.status !== 0) {
-    throw new Error(`${name}: the text has errors after the edit, so its counts would be about recovery: ${run.summary}`);
-  }
-  const [full, afterEdit] = countLog(run.log);
-  return { name, full, edit: afterEdit };
+// The counts of one edit: with the CLI, and with the library when there is one.
+function counted(name, text, edit, library) {
+  const count = parser => {
+    const run = parseLog(text, edit, parser);
+    if (run.status !== 0) {
+      throw new Error(`${name}: the text has errors after the edit, so its counts would be about recovery: ${run.summary}`);
+    }
+    const [full, afterEdit] = countLog(run.log);
+    return { full, edit: afterEdit };
+  };
+  return { name, ...count(binary), library: library && count(library).edit };
 }
 
 function main() {
@@ -187,13 +198,14 @@ function main() {
   const text = readFileSync(fixture, 'utf8');
   const parser = join(packageDir, 'src', 'parser.c');
   const library = join(repoRoot, 'build', 'native', 'x64', 'Release', 'daml_ts.dll');
+  const throughLibrary = existsSync(nativeParser) ? nativeParser : undefined;
   const report = markdown({
     cli: JSON.parse(readFileSync(join(packageDir, 'package.json'), 'utf8')).devDependencies['tree-sitter-cli'],
     lines: lineCount(text),
-    fixtureRuns: typicalEdits.map(edit => counted(edit.name, text, editAt(text, edit))),
+    fixtureRuns: typicalEdits.map(edit => counted(edit.name, text, editAt(text, edit), throughLibrary)),
     kindRuns: kindsOfCode.map(kind => {
       const { text: source, edit } = repeated(kind, 50);
-      return counted(kind.name, source, edit);
+      return counted(kind.name, source, edit, throughLibrary);
     }),
     sizes: {
       ...parserSizes(readFileSync(parser, 'utf8').slice(0, 4096)),
