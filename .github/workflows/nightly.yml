@@ -41,6 +41,13 @@ jobs:
         with:
           global-json-file: global.json
 
+      # The build makes daml_ts.dll, whose parser the pinned tree-sitter CLI generates.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: grammar/tree-sitter-daml/package-lock.json
+
       # Check only: a gate run must use a toolchain that was installed on purpose, not one this
       # job quietly downloaded. The Hosted profile needs Visual Studio's build tools and the SDK;
       # the Full gate also needs dpm and a JDK, which bootstrap.ps1 checks.

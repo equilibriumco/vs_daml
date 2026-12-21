@@ -32,6 +32,13 @@ jobs:
         with:
           global-json-file: global.json
 
+      # The build makes daml_ts.dll, whose parser the pinned tree-sitter CLI generates.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: grammar/tree-sitter-daml/package-lock.json
+
       # Fail early and readably when the image stops matching the toolchain we build with.
       - name: Toolchain preflight
         run: |

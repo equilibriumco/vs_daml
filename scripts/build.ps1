@@ -8,6 +8,9 @@
     global.json), builds with warnings as errors and writes artifacts/logs/build.binlog.
     The exit code is MSBuild's.
 
+    Before that it builds the native parser, daml_ts.dll for x64, when the grammar or the native
+    code changed since the last time. That needs Node.js and the C++ tools of Visual Studio.
+
 .EXAMPLE
     pwsh scripts/build.ps1 -Configuration Release
 #>
@@ -31,11 +34,14 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 Import-Module (Join-Path $PSScriptRoot 'lib\Toolchain.psm1') -Force
+Import-Module (Join-Path $PSScriptRoot 'lib\NativeLibrary.psm1') -Force
 
 $root = Get-RepoRoot
 $vs = Select-BuildVsInstance -InstallationPath $VsInstallationPath
 $preview = if ($vs.IsPrerelease) { ' [prerelease]' } else { '' }
 Write-Host "Build instance: $($vs.DisplayName) $($vs.Version)$preview, MSBuild $($vs.MSBuildVersion), .NET SDK $($vs.SdkVersion)"
+
+Update-NativeLibrary $root
 
 $logDir = Join-Path $root 'artifacts\logs'
 New-Item -ItemType Directory -Force -Path $logDir | Out-Null

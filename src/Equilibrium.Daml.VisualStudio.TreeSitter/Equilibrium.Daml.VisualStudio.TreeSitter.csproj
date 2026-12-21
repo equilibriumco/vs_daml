@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The native parser, daml_ts.dll, for managed code: loading it, its handles, parsing and
+       queries. No Visual Studio types, so it is tested without the IDE. -->
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <GrammarFolder>$(RepoRoot)grammar\tree-sitter-daml\</GrammarFolder>
+  </PropertyGroup>
+
+  <!-- The grammar's own files: its queries, and the version the library has to report. -->
+  <ItemGroup>
+    <EmbeddedResource Include="$(GrammarFolder)queries\highlights.scm" LogicalName="highlights.scm" Link="Queries\highlights.scm" />
+    <EmbeddedResource Include="$(GrammarFolder)queries\folds.scm" LogicalName="folds.scm" Link="Queries\folds.scm" />
+    <EmbeddedResource Include="$(GrammarFolder)queries\indents.scm" LogicalName="indents.scm" Link="Queries\indents.scm" />
+    <EmbeddedResource Include="$(GrammarFolder)queries\tags.scm" LogicalName="tags.scm" Link="Queries\tags.scm" />
+    <EmbeddedResource Include="$(GrammarFolder)tree-sitter.json" LogicalName="tree-sitter.json" Link="Queries\tree-sitter.json" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Equilibrium.Daml.VisualStudio.Core\Equilibrium.Daml.VisualStudio.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Equilibrium.Daml.VisualStudio.TreeSitter.Tests" />
+  </ItemGroup>
+
+</Project>

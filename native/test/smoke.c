@@ -233,6 +233,64 @@ static void check_edit_reuses_what_follows(TSParser *parser) {
   free(text);
 }
 
+// The same text as UTF-8 and as UTF-16, which is how .NET hosts hold it: the same tree, and every
+// offset twice the index of the UTF-16 unit.
+static void check_utf16(TSParser *parser) {
+  uint32_t length = (uint32_t)strlen(source);
+  char *wide = malloc(2 * (size_t)length);
+  for (uint32_t i = 0; i < length; i++) {
+    wide[2 * i] = source[i];
+    wide[2 * i + 1] = 0;
+  }
+  TSTree *narrow_tree = ts_parser_parse_string(parser, NULL, source, length);
+  TSTree *wide_tree = ts_parser_parse_string_encoding(parser, NULL, wide, 2 * length, TSInputEncodingUTF16LE);
+  char *expected = ts_node_string(ts_tree_root_node(narrow_tree));
+  char *actual = ts_node_string(ts_tree_root_node(wide_tree));
+  check(strcmp(actual, expected) == 0, "UTF-16 text gives the tree of the UTF-8 text");
+  check(ts_node_end_byte(ts_tree_root_node(wide_tree)) == 2 * length, "a UTF-16 offset is twice the unit's index");
+  daml_ts_free(expected);
+  daml_ts_free(actual);
+  daml_ts_free(NULL);
+  ts_tree_delete(wide_tree);
+  ts_tree_delete(narrow_tree);
+  free(wide);
+}
+
+typedef struct {
+  const char *text;
+  uint32_t length;
+} Source;
+
+static const char *read_source(void *payload, uint32_t byte_index, TSPoint position, uint32_t *bytes_read) {
+  (void)position;
+  const Source *whole = payload;
+  *bytes_read = byte_index < whole->length ? whole->length - byte_index : 0;
+  return whole->text + (byte_index < whole->length ? byte_index : whole->length);
+}
+
+static bool cancel(TSParseState *state) {
+  (void)state;
+  return true;
+}
+
+// The progress callback stops a parse, which gives no tree; after a reset the parser is as good as new.
+static void check_cancelled_parse(TSParser *parser) {
+  enum { copies = 200 };
+  size_t unit = strlen(source);
+  char *text = malloc(copies * unit + 1);
+  for (int i = 0; i < copies; i++) memcpy(text + i * unit, source, unit + 1);
+  Source whole = {text, (uint32_t)(copies * unit)};
+  TSInput input = {&whole, read_source, TSInputEncodingUTF8, NULL};
+  TSTree *cancelled = ts_parser_parse_with_options(parser, NULL, input, (TSParseOptions){NULL, cancel});
+  check(cancelled == NULL, "a cancelled parse gives no tree");
+  if (cancelled != NULL) ts_tree_delete(cancelled);
+  ts_parser_reset(parser);
+  TSTree *tree = ts_parser_parse_string(parser, NULL, source, (uint32_t)strlen(source));
+  check(tree != NULL && !ts_node_has_error(ts_tree_root_node(tree)), "the parser works again after a cancelled parse");
+  ts_tree_delete(tree);
+  free(text);
+}
+
 int main(void) {
   const TSLanguage *language = tree_sitter_daml();
   uint32_t abi = ts_language_abi_version(language);
@@ -293,6 +351,8 @@ int main(void) {
   check_bind_suffix_undo(parser);
   check_changed_ranges_after_recovery(parser);
   check_undo_after_recovery(parser);
+  check_utf16(parser);
+  check_cancelled_parse(parser);
   check_edit_reuses_what_follows(parser);
   ts_parser_delete(parser);
 

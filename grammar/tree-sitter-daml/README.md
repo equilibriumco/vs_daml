@@ -42,10 +42,10 @@ The generated parser (`src/parser.c`) isn't kept in the repository; every releas
   `tree-sitter-daml-<version>.wasm` renamed to `tree-sitter-daml.wasm` next to `tree-sitter.json`).
 - **C, on Windows:** `daml_ts-<version>-windows-x64.zip` (and `-arm64`, built but not tested on
   ARM64 hardware) holds `daml_ts.dll`, the tree-sitter runtime and the grammar in one library. It
-  exports the runtime's C API and `tree_sitter_daml` (`include/tree_sitter/api.h`,
+  exports the runtime's C API, `tree_sitter_daml` and `daml_ts_free` (`include/tree_sitter/api.h`,
   `include/tree_sitter/tree-sitter-daml.h`); load it by its full path and check
-  `ts_language_abi_version` before use. Strings and arrays the API returns for the caller to
-  free come from the C runtime's heap (`free`). Its runtime is the pinned release with the
+  `ts_language_abi_version` before use. Free the strings and arrays the API returns
+  with `daml_ts_free`. Its runtime is the pinned release with the
   patches in [`../runtime-patches/`](../runtime-patches/), which make an edit reparse less.
 - **Web:** `tree-sitter-daml-<version>.wasm` loads in web-tree-sitter of the same version as the
   pinned runtime (`../tree-sitter-runtime.txt`).

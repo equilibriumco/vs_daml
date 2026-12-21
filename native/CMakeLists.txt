@@ -1,7 +1,7 @@
 # daml_ts.dll: the tree-sitter runtime and the Daml grammar in one library, for hosts that load the
 # parser themselves rather than through a tree-sitter binding. It exports the runtime's C API
-# (what tree_sitter/api.h declares, bar the Wasm functions) and tree_sitter_daml, which
-# include/tree_sitter/tree-sitter-daml.h declares.
+# (what tree_sitter/api.h declares, bar the Wasm functions) and the two functions that
+# include/tree_sitter/tree-sitter-daml.h declares: tree_sitter_daml and daml_ts_free.
 #
 #   cmake -S native -B build/native/x64 -A x64        or -A ARM64
 #   cmake --build build/native/x64 --config Release
@@ -87,7 +87,7 @@ endif()
 # The runtime is built without its Wasm feature (that needs wasmtime), so the Wasm functions stay out.
 file(STRINGS "${runtime}/lib/include/tree_sitter/api.h" declarations
   REGEX "^[A-Za-z].*[^A-Za-z0-9_]ts_[a-z0-9_]+\\(")
-set(exports tree_sitter_daml)
+set(exports tree_sitter_daml daml_ts_free)
 foreach(declaration IN LISTS declarations)
   string(REGEX MATCH "ts_[a-z0-9_]+\\(" name "${declaration}")
   if(name AND NOT name MATCHES "wasm")
@@ -106,6 +106,7 @@ add_library(daml_ts SHARED
   "${runtime}/lib/src/lib.c"
   "${grammar}/src/parser.c"
   "${grammar}/src/scanner.c"
+  src/daml_ts.c
   "${CMAKE_CURRENT_BINARY_DIR}/daml_ts.def")
 target_include_directories(daml_ts
   PUBLIC "${runtime}/lib/include" "${CMAKE_CURRENT_SOURCE_DIR}/include"

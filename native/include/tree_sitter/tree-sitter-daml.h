@@ -10,6 +10,10 @@ extern "C" {
 // The Daml language for ts_parser_set_language and ts_query_new, from daml_ts.dll.
 const TSLanguage *tree_sitter_daml(void);
 
+// Frees what the API hands over for the caller to free (ts_node_string, ts_tree_get_changed_ranges).
+// The memory comes from the C runtime daml_ts.dll uses; NULL is fine.
+void daml_ts_free(void *memory);
+
 #ifdef __cplusplus
 }
 #endif
