@@ -1,9 +1,10 @@
 // How much of a file the parser reads again after an edit, and why. Timings (perf.mjs) depend on
 // the machine; these counts don't: they come from the parser's own log (`tree-sitter parse -d
 // normal`), which says for every old node whether it was reused and, if not, why not. A node built
-// while the parser weighed several readings ("fragile") can't be reused, and the grammar inherited
-// from tree-sitter-haskell weighs several at every declaration and every statement of a `do`
-// block, so one typed letter makes it lex much of the file again.
+// while the parser weighed several readings ("fragile") can't be reused. The grammar inherited
+// from tree-sitter-haskell weighed several at every declaration and every statement of a `do`
+// block, so one typed letter made it lex much of the file again; the scanner now tells it which
+// reading is the right one, and these counts show whether that still holds.
 //
 // Counted: the edits perf.mjs times, on its 5 000-line file; one typed letter in the middle of a
 // file made of one kind of code; how often a full parse holds more than one reading; and the size

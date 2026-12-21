@@ -61,10 +61,12 @@ pwsh native/build.ps1 [-Package]                                 # daml_ts.dll f
   `typing-errors-baseline.json` (run by hand; it needs the collected corpus).
 - **Fuzzing:** every seed, then random inputs, through parsing, edits and incremental parsing
   under AddressSanitizer and UndefinedBehaviorSanitizer, with the same properties as above.
-- **Speed:** 5 000 lines parse in ≤ 40 ms and an edit reparses in ≤ 25 ms (medians); that is
-  what the inherited grammar gives, its GLR branches keep subtrees from being reused.
+- **Speed:** 5 000 lines parse in ≤ 40 ms and an edit reparses in ≤ 6 ms (medians, on a quiet
+  machine). An edit is cheap because the scanner tells the parser what a `do` statement or a plain
+  declaration is, so the parser seldom holds several readings and can reuse the old nodes.
   `docs/performance.md` counts that from the parser's log: the tokens an edit makes it lex again,
-  the old nodes it could not reuse, and how often it holds more than one reading.
+  the old nodes it could not reuse, and how often it holds more than one reading. A test keeps
+  the share of tokens lexed again under 5% on the 5 000-line file.
 
 ## CI
 

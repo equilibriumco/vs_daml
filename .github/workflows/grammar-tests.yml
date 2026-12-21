@@ -80,7 +80,7 @@ jobs:
       - name: Incremental parsing of the real-world corpus
         run: node ../scripts/edit-properties.mjs --cases 300 --seed ${{ github.run_number }}
 
-      # Parsing speed against the budgets (5 000 lines in 40 ms, an edit in 25 ms). Shared runners
+      # Parsing speed against the budgets (5 000 lines in 40 ms, an edit in 6 ms). Shared runners
       # are too noisy to judge timings, so this reports and doesn't fail; the budgets are checked
       # on a quiet machine with the same command.
       - name: Parsing speed (report only)
