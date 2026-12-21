@@ -92,7 +92,23 @@ module.exports = {
     $._where,
   ),
 
-  imports: $ => seq(semis($, field('import', $.import)), semi($)),
+  imports: $ => seq(field('import', $.import), optional($._imports_more), semi($)),
+
+  // Daml: the imports without the semicolon after the last one, which `_body` takes when the
+  // scanner says where they end. The list is written out with a rule of its own for the
+  // imports after the first, so that this rule and `imports` share it and the parser needn't
+  // know which of the two it is in before the end.
+  _imports_more: $ => choice(
+    seq(semi($), field('import', $.import)),
+    seq($._imports_more, semi($), field('import', $.import)),
+  ),
+
+  _imports_ended: $ => seq(field('import', $.import), optional($._imports_more)),
+
+  // A rule of its own, so that the imports are one entry on the parser's stack once they are
+  // over, as upstream's are. Error recovery looks back a fixed number of entries for a place to
+  // go on from; with three entries here it lost sight of the module header in unfinished files.
+  _imports_then: $ => seq(field('imports', alias($._imports_ended, $.imports)), $._cond_imports_end, semi($)),
 
   /**
    * Using `semi` at the end instead of `semi_opt` increases parser size by a full megabyte!!
@@ -112,7 +128,13 @@ module.exports = {
   _body: $ => seq(
     choice($._cmd_layout_start, alias($._cmd_layout_start_explicit, '{')),
     semi_opt($),
-    field('imports', optional($.imports)),
+    // Daml: imports that the scanner ends (`_cond_imports_end`, after a line break) don't take
+    // in the comments before the first declaration. Elsewhere, with explicit semicolons or at
+    // the end of the file, they end with their semicolon as upstream has it.
+    optional(choice(
+      $._imports_then,
+      field('imports', $.imports),
+    )),
     field('declarations', optional($.declarations)),
     $._layout_end,
   ),

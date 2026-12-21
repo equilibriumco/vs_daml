@@ -168,6 +168,7 @@ typedef enum {
   BIND_STATEMENT,
   DECL_SIGNATURE,
   DECL_FUNCTION,
+  IMPORTS_END,
   UPDATE,
 } Symbol;
 
@@ -229,6 +230,7 @@ static const char *sym_names[] = {
   "bind_statement",
   "decl_signature",
   "decl_function",
+  "imports_end",
   "update",
 };
 
@@ -2088,6 +2090,17 @@ static Symbol end_layout_arrow(Env *env) {
   return FAIL;
 }
 
+/**
+ * Daml: the `<-` of a statement ends the fields of the pattern before it, as in `T with a; b <- fetch cid`. Fields
+ * have no such arrow of their own: where the value of one has it, a `do` or a bracket stands in between.
+ */
+static Symbol end_layout_left_arrow(Env *env) {
+  if (current_context(env) != WithLayout) return FAIL;
+  if ((char0(env, '<') && char1(env, '-') && !symop_char(peek2(env))) || char0(env, 0x2190))
+    return end_layout(env, "left arrow");
+  return FAIL;
+}
+
 static Symbol force_end_context(Env *env) {
   for (int32_t i = (int32_t) env->state->contexts.size - 1; i >= 0; i--) {
 	ContextSort ctx = array_get(&env->state->contexts, i)->sort;
@@ -2769,6 +2782,31 @@ static Symbol semicolon(Env *env) {
   else return FAIL;
 }
 
+/**
+ * Daml: say that the imports are over, where the layout semicolon after an import is about to be made and the line
+ * it is made for doesn't start with `import`. The newline is left as it is, so the semicolon follows in the next scan.
+ *
+ * The parser ends `imports` at this token, and the comments between the last import and here, which it has taken
+ * already, fall out of the node as extras at its end do. With the semicolon alone it couldn't end the node before it:
+ * a semicolon also separates two imports.
+ */
+static Symbol imports_end(Env *env) {
+  if (
+      valid(env, IMPORTS_END)
+      &&
+      is_semicolon_context(env)
+      &&
+      !(env->state->newline.no_semi || env->state->newline.skip_semi)
+      &&
+      indent_lesseq(env, env->state->newline.indent)
+      &&
+      !token(env, "import")
+     ) {
+    return finish(IMPORTS_END, "imports end");
+  }
+  else return FAIL;
+}
+
 // --------------------------------------------------------------------------------------------------------
 // High-level `Lexed` dispatch
 // --------------------------------------------------------------------------------------------------------
@@ -2816,6 +2854,8 @@ static Symbol process_token_safe(Env *env, Lexed next) {
     case LQuoteClose:
       return end_layout(env, "quote bracket");
       break;
+    case LNothing:
+      return end_layout_left_arrow(env);
     default:
       break;
   }
@@ -2980,6 +3020,7 @@ static Symbol newline_process(Env *env) {
   // TODO it is only necessary to run this late because of very few situations, like nondecreasing indent.
   // But it has the consequence that whitespace is included in the parent in nested layouts.
   // Maybe there's a way to run it before and after `start_layout_newline` with conditions.
+  SEQ(imports_end(env));
   SEQ(newline_last(env, semicolon(env)));
   reset_newline(env);
   if (uninitialized(env)) SEQ(process_token_init(env, indent, end));
@@ -3672,7 +3713,8 @@ static bool bind_stop_word(Env *env) {
  * An arrow belongs to the statement when it is outside of brackets and no word came before it that starts something
  * with arrows of its own: a nested `do`, a `case`, `if` or `let` (their guards), a lambda. A pattern contains none of
  * those. The statement ends where a line outside of brackets starts at the block's indent or left of it, at a `;`, or
- * at whatever closes the brackets or braces around the block.
+ * at whatever closes the brackets or braces around the block. After a `with` a `;` or a comma is between two fields
+ * of a record pattern and ends nothing: `T with a; b <- fetch cid`.
  *
  * Must run last: see above.
  */
@@ -3681,6 +3723,7 @@ static Symbol bind_statement(Env *env) {
   dbg("bind lookahead\n");
   DamlLookahead look = {.reset = 0};
   uint32_t indent = 0;
+  bool fields = false;
   for (;;) {
     bool line_start = daml_blank(env, &indent);
     if (peek0(env) == 0 && is_eof(env)) return FAIL;
@@ -3694,15 +3737,18 @@ static Symbol bind_statement(Env *env) {
       case DtLeftArrow:
         if (top) return finish(BIND_STATEMENT, "bind");
         break;
+      case DtSemi:
+      case DtComma:
+        if (top && !fields) return FAIL;
+        break;
       case DtRightArrow:
       case DtLambda:
       case DtLayoutWord:
-      case DtSemi:
-      case DtComma:
         if (top) return FAIL;
         break;
       case DtWord:
         if (top && bind_stop_word(env)) return FAIL;
+        if (top && token(env, "with")) fields = true;
         break;
       default:
         break;

@@ -193,6 +193,11 @@ module.exports = {
     $._cond_decl_signature,
     $._cond_decl_function,
 
+    // Daml: a zero-width token after the last import, where a new line starts something that is not an import.
+    // It lets `imports` end at its last import: the semicolon that used to end it comes after the comments
+    // before the first declaration, which put them inside the node.
+    $._cond_imports_end,
+
     // The newline is used as a dummy symbol that is emitted whenever the scanner has to update its state even though
     // the current position must be parsed by the grammar.
     /\n/,

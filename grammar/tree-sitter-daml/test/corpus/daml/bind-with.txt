@@ -1,0 +1,259 @@
+================================================================================
+bind with: a record pattern without parentheses, one field
+================================================================================
+
+f u = do
+  T with a <- u
+  pure a
+
+--------------------------------------------------------------------------------
+
+(daml
+  declarations: (declarations
+    (function
+      name: (variable)
+      patterns: (patterns
+        (variable))
+      match: (match
+        expression: (do
+          statement: (bind
+            pattern: (record
+              constructor: (constructor)
+              field: (field_pattern
+                field: (field_name
+                  (variable))))
+            expression: (variable))
+          statement: (exp
+            (apply
+              function: (variable)
+              argument: (variable))))))))
+
+================================================================================
+bind with: fields after a semicolon, one of them with a pattern
+================================================================================
+
+f u = do
+  T with a; b = x <- u
+  pure ()
+
+--------------------------------------------------------------------------------
+
+(daml
+  declarations: (declarations
+    (function
+      name: (variable)
+      patterns: (patterns
+        (variable))
+      match: (match
+        expression: (do
+          statement: (bind
+            pattern: (record
+              constructor: (constructor)
+              field: (field_pattern
+                field: (field_name
+                  (variable)))
+              field: (field_pattern
+                field: (field_name
+                  (variable))
+                pattern: (variable)))
+            expression: (variable))
+          statement: (exp
+            (apply
+              function: (variable)
+              argument: (unit))))))))
+
+================================================================================
+bind with: every field by its name
+================================================================================
+
+f u = do
+  T with .. <- u
+  pure a
+
+--------------------------------------------------------------------------------
+
+(daml
+  (declarations
+    (function
+      (variable)
+      (patterns
+        (variable))
+      (match
+        (do
+          (bind
+            (record
+              (constructor)
+              (field_pattern
+                (wildcard)))
+            (variable))
+          (exp
+            (apply
+              (variable)
+              (variable))))))))
+
+================================================================================
+bind with: fields on lines of their own
+================================================================================
+
+f cid = do
+  Asset with
+      owner
+      amount = n <- fetch cid
+  pure (owner, n)
+
+--------------------------------------------------------------------------------
+
+(daml
+  (declarations
+    (function
+      (variable)
+      (patterns
+        (variable))
+      (match
+        (do
+          (bind
+            (record
+              (constructor)
+              (field_pattern
+                (field_name
+                  (variable)))
+              (field_pattern
+                (field_name
+                  (variable))
+                (variable)))
+            (apply
+              (variable)
+              (variable)))
+          (exp
+            (apply
+              (variable)
+              (tuple
+                (variable)
+                (variable)))))))))
+
+================================================================================
+bind with: a field with a nested pattern, commas between fields
+================================================================================
+
+f u = do
+  T with a = Some x, b <- u
+  U with c = V with d <- u
+  pure x
+
+--------------------------------------------------------------------------------
+
+(daml
+  (declarations
+    (function
+      (variable)
+      (patterns
+        (variable))
+      (match
+        (do
+          (bind
+            (record
+              (constructor)
+              (field_pattern
+                (field_name
+                  (variable))
+                (apply
+                  (constructor)
+                  (variable)))
+              (field_pattern
+                (field_name
+                  (variable))))
+            (variable))
+          (bind
+            (record
+              (constructor)
+              (field_pattern
+                (field_name
+                  (variable))
+                (record
+                  (constructor)
+                  (field_pattern
+                    (field_name
+                      (variable))))))
+            (variable))
+          (exp
+            (apply
+              (variable)
+              (variable))))))))
+
+================================================================================
+bind with: a record made in an expression is not a pattern
+================================================================================
+
+f p = do
+  create T with a = 1; b = 2
+  cid <- create T with a = 1; b = 2
+  x <- g
+  submit p do
+    createCmd T with
+      a = 1
+  pure x
+
+--------------------------------------------------------------------------------
+
+(daml
+  (declarations
+    (function
+      (variable)
+      (patterns
+        (variable))
+      (match
+        (do
+          (exp
+            (apply
+              (variable)
+              (record
+                (constructor)
+                (field_update
+                  (field_name
+                    (variable))
+                  (literal
+                    (integer)))
+                (field_update
+                  (field_name
+                    (variable))
+                  (literal
+                    (integer))))))
+          (bind
+            (variable)
+            (apply
+              (variable)
+              (record
+                (constructor)
+                (field_update
+                  (field_name
+                    (variable))
+                  (literal
+                    (integer)))
+                (field_update
+                  (field_name
+                    (variable))
+                  (literal
+                    (integer))))))
+          (bind
+            (variable)
+            (variable))
+          (exp
+            (apply
+              (apply
+                (variable)
+                (variable))
+              (do
+                (exp
+                  (apply
+                    (variable)
+                    (record
+                      (constructor)
+                      (field_update
+                        (field_name
+                          (variable))
+                        (literal
+                          (integer)))))))))
+          (exp
+            (apply
+              (variable)
+              (variable))))))))

@@ -16,13 +16,13 @@ reason (the edit touched it, the scanner's state differs, it doesn't fit the par
 
 | Edit | Tokens lexed again | Of | Share | Nodes reused | Fragile | Refused otherwise | In `daml_ts.dll` |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| a letter typed in a choice body | 618 | 35544 | 1.7% | 738 | 553 | 544 | 513 (1.4%) |
-| a new statement in a do block | 620 | 35544 | 1.7% | 739 | 553 | 534 | 515 (1.4%) |
-| a line deleted in a do block | 502 | 35544 | 1.4% | 747 | 555 | 519 | 502 (1.4%) |
-| a letter typed in a function | 497 | 35544 | 1.4% | 711 | 552 | 510 | 497 (1.4%) |
-| a field added to a template | 509 | 35544 | 1.4% | 725 | 552 | 532 | 509 (1.4%) |
+| a letter typed in a choice body | 618 | 35545 | 1.7% | 738 | 553 | 544 | 513 (1.4%) |
+| a new statement in a do block | 620 | 35545 | 1.7% | 739 | 553 | 534 | 515 (1.4%) |
+| a line deleted in a do block | 502 | 35545 | 1.4% | 747 | 555 | 519 | 502 (1.4%) |
+| a letter typed in a function | 497 | 35545 | 1.4% | 711 | 552 | 510 | 497 (1.4%) |
+| a field added to a template | 509 | 35545 | 1.4% | 725 | 552 | 532 | 509 (1.4%) |
 
-A full parse of that file holds more than one reading in 420 of 35544 (1.2%) of its steps.
+A full parse of that file holds more than one reading in 420 of 35545 (1.2%) of its steps.
 
 ## By kind of code
 
@@ -39,8 +39,8 @@ One letter typed in the middle of a file that is one piece of code fifty times o
 
 | | |
 |---|---:|
-| States | 17917 |
-| Large states | 3258 |
-| Symbols | 602 |
+| States | 17932 |
+| Large states | 3261 |
+| Symbols | 605 |
 | `parser.c` | 26.4 MiB |
-| `daml_ts.dll` (x64) | 5.6 MiB |
+| `daml_ts.dll` (x64) | 5.7 MiB |

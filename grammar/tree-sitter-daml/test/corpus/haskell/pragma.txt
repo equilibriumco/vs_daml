@@ -108,8 +108,8 @@ a = a
     (pragma)
     (import
       (module
-        (module_id)))
-    (pragma))
+        (module_id))))
+  (pragma)
   (declarations
     (bind
       (variable)

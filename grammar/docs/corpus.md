@@ -1,19 +1,19 @@
 # The real-world corpus
 
-Checked 2026-10-20 by `grammar/scripts/corpus-gate.mjs` with tree-sitter CLI 0.27.1, grammar at `4ef3e15`,
-corpus collected 2026-10-14T09:29:34Z (`grammar/test/real-world/manifest.json`).
+Checked 2026-12-21 by `grammar/scripts/corpus-gate.mjs` with tree-sitter CLI 0.27.3, grammar at `b1985f4`,
+corpus collected 2026-12-21T10:33:56Z (`grammar/test/real-world/manifest.json`).
 
-**Gate: passed.** 761 of 764 files (99.6%) parse without errors;
+**Gate: passed.** 790 of 793 files (99.6%) parse without errors;
 at least 99% are required, and every other file must be a known exception below.
 
 ## Sources
 
 | Source | Pinned at | SDK | License | Files | Without errors |
 |---|---|---|---|---:|---:|
-| daml | main `682ba2e` | 3.x (main, after 3.4.11) | Apache-2.0 | 258 | 256 |
+| daml | release/3.8.x `6c1023a` | 3.8 (release/3.8.x, 2026-12-18) | Apache-2.0 | 258 | 256 |
 | daml-finance | main `5ba1463` | 2.10.0 | Apache-2.0 | 312 | 312 |
-| splice | 0.9.1 `ec6ec6f` | 3.5.2 | Apache-2.0 | 185 | 185 |
-| samples | working tree | 3.6.0 | Apache-2.0 | 9 | 8 |
+| splice | 0.11.0 `c732018` | 3.5.2 | Apache-2.0 | 214 | 214 |
+| samples | working tree | 3.8.0 | Apache-2.0 | 9 | 8 |
 
 ## Daml constructs
 
@@ -21,14 +21,14 @@ How often each construct occurs, counted by its nodes in the parse trees.
 
 | Construct | daml | daml-finance | splice | samples | Total |
 |---|---:|---:|---:|---:|---:|
-| template | 115 | 102 | 108 | 7 | 332 |
-| choice | 166 | 149 | 344 | 4 | 663 |
+| template | 115 | 102 | 118 | 7 | 342 |
+| choice | 166 | 149 | 368 | 4 | 687 |
 | interface | 9 | 73 | 23 | 1 | 106 |
-| interface instance | 6 | 232 | 53 | 4 | 295 |
+| interface instance | 6 | 232 | 62 | 4 | 304 |
 | exception | 1 | 1 | 0 | 0 | 2 |
-| contract key | 8 | 6 | 0 | 2 | 16 |
+| contract key | 8 | 6 | 1 | 2 | 17 |
 | try … catch | 1 | 1 | 1 | 0 | 3 |
-| record | 975 | 2895 | 4561 | 46 | 8477 |
+| record | 975 | 2895 | 5481 | 46 | 9397 |
 
 ## Known exceptions
 

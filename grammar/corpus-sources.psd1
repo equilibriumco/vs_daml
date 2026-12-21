@@ -8,9 +8,10 @@
         @{
             Name        = 'daml'
             Repository  = 'https://github.com/digital-asset/daml'
-            Ref         = 'main'
-            Commit      = '682ba2eabde9e48a2acc12f859115c8b79e6145d'
-            Sdk         = '3.x (main, after 3.4.11)'
+            # The branch the 3.8 SDKs are cut from; the repository has no tag for 3.8.0.
+            Ref         = 'release/3.8.x'
+            Commit      = '6c1023a2bcb23c88005b86f4966d4a0c3d80e414'
+            Sdk         = '3.8 (release/3.8.x, 2026-12-18)'
             License     = 'Apache-2.0'
             LicenseFile = 'LICENSE'
             # The standard library and its primitives, the Daml Script library and the code of
@@ -38,8 +39,8 @@
         @{
             Name        = 'splice'
             Repository  = 'https://github.com/hyperledger-labs/splice'
-            Ref         = '0.9.1'
-            Commit      = 'ec6ec6f618d1a9d75a74954f30458240109ba275'
+            Ref         = '0.11.0'
+            Commit      = 'c73201833f52b48d72a4e5daa8250818755f6dea'
             Sdk         = '3.5.2'
             License     = 'Apache-2.0'
             LicenseFile = 'LICENSE'
@@ -52,7 +53,7 @@
             # This repository's own samples, taken from the working tree (Local: no fetch).
             Name        = 'samples'
             Local       = $true
-            Sdk         = '3.6.0'
+            Sdk         = '3.8.0'
             License     = 'Apache-2.0'
             LicenseFile = 'LICENSE'
             Paths       = @(

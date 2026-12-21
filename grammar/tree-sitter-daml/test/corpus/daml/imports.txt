@@ -1,0 +1,132 @@
+================================================================================
+imports: the comment of the first declaration is not part of them
+================================================================================
+
+module M where
+
+import A
+import B
+
+-- | The answer.
+-- Two lines of it.
+answer : Int
+answer = 42
+
+--------------------------------------------------------------------------------
+
+(daml
+  (header
+    module: (module
+      (module_id)))
+  imports: (imports
+    import: (import
+      module: (module
+        (module_id)))
+    import: (import
+      module: (module
+        (module_id))))
+  (haddock)
+  declarations: (declarations
+    (signature
+      name: (variable)
+      type: (name))
+    (bind
+      name: (variable)
+      match: (match
+        expression: (literal
+          (integer))))))
+
+================================================================================
+imports: a comment between two of them stays with them
+================================================================================
+
+module M where
+
+import A
+-- the second one
+import B
+
+{- a block
+   comment -}
+data T = T
+
+--------------------------------------------------------------------------------
+
+(daml
+  (header
+    module: (module
+      (module_id)))
+  imports: (imports
+    import: (import
+      module: (module
+        (module_id)))
+    (comment)
+    import: (import
+      module: (module
+        (module_id))))
+  (comment)
+  declarations: (declarations
+    (data_type
+      name: (name)
+      constructors: (data_constructors
+        constructor: (data_constructor
+          constructor: (prefix
+            name: (constructor)))))))
+
+================================================================================
+imports: nothing after them
+================================================================================
+
+module M where
+
+import A
+import B
+
+--------------------------------------------------------------------------------
+
+(daml
+  (header
+    module: (module
+      (module_id)))
+  imports: (imports
+    import: (import
+      module: (module
+        (module_id)))
+    import: (import
+      module: (module
+        (module_id)))))
+
+================================================================================
+imports: one more after the first declaration
+================================================================================
+
+module M where
+
+import A
+
+f : Int
+
+import B
+
+g : Int
+
+--------------------------------------------------------------------------------
+
+(daml
+  (header
+    module: (module
+      (module_id)))
+  imports: (imports
+    import: (import
+      module: (module
+        (module_id))))
+  declarations: (declarations
+    (signature
+      name: (variable)
+      type: (name))
+    (import
+      module: (module
+        (module_id)))
+    (signature
+      name: (variable)
+      type: (name))))

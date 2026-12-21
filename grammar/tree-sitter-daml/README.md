@@ -14,9 +14,9 @@ types, `::` for cons) and its own constructs:
   nodes as records in braces;
 - exceptions (`message`) and `try`/`catch`.
 
-Version 0.1.0. 760 of the 764 Daml files of the real-world corpus (the Daml standard library,
-daml-finance, Splice and this repository's samples) parse without errors; the four others are
-listed with their reasons in [`../docs/corpus.md`](../docs/corpus.md). The nodes Daml adds, and
+Version 0.1.0. 790 of the 793 Daml files of the real-world corpus (the Daml standard library
+of SDK 3.8, daml-finance, Splice 0.11.0 and this repository's samples) parse without errors; the
+three others are listed with their reasons in [`../docs/corpus.md`](../docs/corpus.md). The nodes Daml adds, and
 their fields, are in [`../docs/nodes.md`](../docs/nodes.md).
 
 ## Queries
@@ -45,7 +45,8 @@ The generated parser (`src/parser.c`) isn't kept in the repository; every releas
   exports the runtime's C API and `tree_sitter_daml` (`include/tree_sitter/api.h`,
   `include/tree_sitter/tree-sitter-daml.h`); load it by its full path and check
   `ts_language_abi_version` before use. Strings and arrays the API returns for the caller to
-  free come from the C runtime's heap (`free`).
+  free come from the C runtime's heap (`free`). Its runtime is the pinned release with the
+  patches in [`../runtime-patches/`](../runtime-patches/), which make an edit reparse less.
 - **Web:** `tree-sitter-daml-<version>.wasm` loads in web-tree-sitter of the same version as the
   pinned runtime (`../tree-sitter-runtime.txt`).
 

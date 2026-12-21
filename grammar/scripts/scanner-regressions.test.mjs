@@ -46,7 +46,8 @@ test('a bracket typed after the last import and taken out again leaves the impor
     const broken = treeLines([file, '--edits', '1,16 0  (']);
     const undone = treeLines([file, '--edits', '1,16 0  (', '--edits', '1,16 2 ']);
 
-    assert.match(original.join('\n'), /imports: \(imports \[0, 0\] - \[2, 0\]/);
+    // The imports end with the last of them.
+    assert.match(original.join('\n'), /imports: \(imports \[0, 0\] - \[1, 16\]/);
     assert.match(broken.join('\n'), /\(ERROR/);
     assert.deepEqual(undone, original);
   } finally {

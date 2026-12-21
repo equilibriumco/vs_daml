@@ -4,6 +4,8 @@ The nodes Daml adds to the Haskell grammar, with their fields. Queries and edito
 these names; changing one is a breaking change of the grammar. Nodes inherited from
 tree-sitter-haskell (`signature`, `bind`, `function`, `data_type`, `class`, `instance`, `do`,
 `case`, `let`, `import`, comments, pragmas and the rest) keep upstream's names and fields.
+One of them differs in extent: `imports` ends at its last import, where upstream's runs on to the
+first declaration and holds the comments in between.
 
 The rules live in `tree-sitter-daml/grammar/daml.js`.
 
@@ -23,11 +25,12 @@ both alike. In Daml both kinds separate fields with `,` or `;`.
 | `data P = P with x : Int`, `\| C with …`, `P {x : Int}` | `record` in `data_constructor` | `name` (`constructor`), `fields` (`fields` with `field`*) |
 | `newtype N = N with x : Int` | `record` in `newtype_constructor` | `field`* (`field`) |
 | `T with f = v`, `x with f = v`, `(e) with a.b = v` | `record` (expression) | `expression`, `field`* (`field_update`: a name or `field_path` with an optional `expression`, a pun, or `wildcard` for `..`) |
-| `V1 with payload -> …`, `(T with a, b)` | `record` (pattern) | `constructor`, `field`* (`field_pattern`) |
+| `V1 with payload -> …`, `(T with a, b)`, `T with a; b <- fetch cid` | `record` (pattern) | `constructor`, `field`* (`field_pattern`) |
 
 `with` binds tighter than application: `create Asset with …` is `create` applied to the record.
 The block after `with` ends where its indentation ends, or at `)`, `]`, `then`, `else`, `in`,
-`deriving`, `|` between constructors, the `->` after a pattern, an `=` that can't give a field its
+`deriving`, `|` between constructors, the `->` after a pattern, the `<-` of a statement that binds
+the pattern, an `=` that can't give a field its
 value (`f Con with a; .. = …`) and a `:` that can't annotate a field's value (`key K with a; b : T`).
 
 ## Templates
@@ -117,4 +120,6 @@ Deprecated since SDK 3.3 in favour of `failWithStatus`, but still compiled (with
 `try`, `catch` and `message` are keywords only where these constructs can be; `catch` and
 `message` stay ordinary names elsewhere (`message` is also a method of `HasMessage`). A `try` at
 the start of a top-level declaration is read as an expression, as upstream reads any expression
-there.
+there. The Daml compiler is stricter with two of them: `try` and `catch` are reserved everywhere
+(with SDK 3.8.0, `catch : Int` and a parameter named `catch` are parse errors), `message` is not.
+The grammar takes the `catch` the compiler refuses as a name and reports no error for it.
