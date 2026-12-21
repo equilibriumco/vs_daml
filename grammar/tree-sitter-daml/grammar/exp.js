@@ -169,12 +169,21 @@ module.exports = {
 
   _exp_statement: $ => $._exp,
 
+  // Daml: the generator of a `do` block, behind the token the scanner emits when it sees the arrow coming
+  // (grammar/externals.js). Guards and list comprehensions keep the plain `generator`.
+  _bind_statement: $ => seq(
+    $._cond_bind_statement,
+    field('pattern', $._pat),
+    field('arrow', $._larrow),
+    field('expression', $._exp),
+  ),
+
   /**
    * This is a supertype.
    */
   statement: $ => choice(
     alias($._exp_statement, $.exp),
-    alias($.generator, $.bind),
+    alias($._bind_statement, $.bind),
     $.let,
     $.rec,
   ),

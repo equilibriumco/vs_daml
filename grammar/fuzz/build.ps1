@@ -29,7 +29,8 @@ $patchFolder = Join-Path $PSScriptRoot '..\runtime-patches'
 $patches = @(if (Test-Path $patchFolder) { Get-ChildItem $patchFolder -Filter *.patch | Sort-Object Name })
 $wantedPatches = ($patches | ForEach-Object { "$($_.Name) $((Get-FileHash $_.FullName).Hash)" }) -join "`n"
 $appliedMarker = Join-Path $runtime 'applied-patches.txt'
-$appliedPatches = if (Test-Path $appliedMarker) { ([string](Get-Content -Raw $appliedMarker)).Trim() } else { $null }
+# Without patches the marker is an empty file, which Get-Content reads as null.
+$appliedPatches = if (Test-Path $appliedMarker) { "$(Get-Content -Raw $appliedMarker)".Trim() } else { $null }
 if ((git -C $runtime rev-parse HEAD 2>$null) -ne $runtimeCommit -or $appliedPatches -ne $wantedPatches) {
     Remove-Item -Recurse -Force $runtime -ErrorAction SilentlyContinue
     New-Item -ItemType Directory -Force $runtime | Out-Null

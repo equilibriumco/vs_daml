@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { countLog, parserSizes, repeated, kindsOfCode, parseLog, markdown } from './reuse-report.mjs';
+import { editAt, fixture, typicalEdits } from './perf.mjs';
 
 const log = [
   'Warning: You have not configured any parser directories!',
@@ -87,4 +89,15 @@ test('the report names every edit with its share of tokens lexed again', () => {
   assert.match(text, /\| States \| 17910 \|/);
   assert.match(text, /\| `parser\.c` \| 26\.6 MiB \|/);
   assert.match(text, /\| `daml_ts\.dll` \(x64\) \| not built \|/);
+});
+
+test('a typed letter makes the parser lex only a few percent of a 5 000-line file again', () => {
+  const text = readFileSync(fixture, 'utf8');
+  const run = parseLog(text, editAt(text, typicalEdits[0]));
+  const [full, edit] = countLog(run.log);
+
+  assert.equal(run.status, 0, run.summary);
+  // 43.7% when the parser read every statement and declaration several ways at once; 1.7% since the scanner tells it.
+  assert.ok(edit.tokens < 0.05 * full.tokens, `${edit.tokens} of ${full.tokens} tokens lexed again`);
+  assert.ok(full.forkedSteps < 0.05 * full.steps, `${full.forkedSteps} of ${full.steps} steps with several readings`);
 });

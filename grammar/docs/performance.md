@@ -12,13 +12,13 @@ reason (the edit touched it, the scanner's state differs, it doesn't fit the par
 
 | Edit | Tokens lexed again | Of | Share | Nodes reused | Fragile | Refused otherwise |
 |---|---:|---:|---:|---:|---:|---:|
-| a letter typed in a choice body | 20507 | 46957 | 43.7% | 7852 | 12652 | 2756 |
-| a new statement in a do block | 20518 | 46957 | 43.7% | 7853 | 12653 | 2755 |
-| a line deleted in a do block | 20509 | 46957 | 43.7% | 7851 | 12658 | 2750 |
-| a letter typed in a function | 20507 | 46957 | 43.7% | 7852 | 12664 | 2744 |
-| a field added to a template | 20527 | 46957 | 43.7% | 7861 | 12666 | 2760 |
+| a letter typed in a choice body | 618 | 35544 | 1.7% | 738 | 553 | 544 |
+| a new statement in a do block | 620 | 35544 | 1.7% | 739 | 553 | 534 |
+| a line deleted in a do block | 502 | 35544 | 1.4% | 747 | 555 | 519 |
+| a letter typed in a function | 497 | 35544 | 1.4% | 711 | 552 | 510 |
+| a field added to a template | 509 | 35544 | 1.4% | 725 | 552 | 532 |
 
-A full parse of that file holds more than one reading in 18476 of 47587 (38.8%) of its steps.
+A full parse of that file holds more than one reading in 420 of 35544 (1.2%) of its steps.
 
 ## By kind of code
 
@@ -26,17 +26,17 @@ One letter typed in the middle of a file that is one piece of code fifty times o
 
 | Code | Tokens lexed again | Of | Share | Fragile | Steps with several readings (full parse) |
 |---|---:|---:|---:|---:|---:|
-| `data` declarations | 106 | 2509 | 4.2% | 90 | 0.0% |
-| templates with a choice | 1274 | 4358 | 29.2% | 882 | 21.8% |
-| functions | 3916 | 7109 | 55.1% | 2838 | 46.0% |
-| scripts (`do` with `<-`) | 5254 | 7409 | 70.9% | 3576 | 61.9% |
+| `data` declarations | 106 | 2308 | 4.6% | 90 | 0.0% |
+| templates with a choice | 14 | 3408 | 0.4% | 41 | 0.0% |
+| functions | 326 | 5608 | 5.8% | 291 | 13.4% |
+| scripts (`do` with `<-`) | 2378 | 4808 | 49.5% | 49 | 0.0% |
 
 ## The generated parser
 
 | | |
 |---|---:|
-| States | 17910 |
-| Large states | 3259 |
-| Symbols | 598 |
-| `parser.c` | 26.6 MiB |
+| States | 17917 |
+| Large states | 3258 |
+| Symbols | 602 |
+| `parser.c` | 26.4 MiB |
 | `daml_ts.dll` (x64) | 5.6 MiB |

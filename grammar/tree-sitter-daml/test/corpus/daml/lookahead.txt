@@ -1,0 +1,675 @@
+================================================================================
+lookahead: a bind after an expression statement with a nested do in a lambda
+================================================================================
+
+f = do
+  forA_ xs \x -> do
+    y <- g x
+    h y
+  z <- k
+  pure z
+
+--------------------------------------------------------------------------------
+
+(daml
+  (declarations
+    (bind
+      (variable)
+      (match
+        (do
+          (exp
+            (apply
+              (apply
+                (variable)
+                (variable))
+              (lambda
+                (patterns
+                  (variable))
+                (do
+                  (bind
+                    (variable)
+                    (apply
+                      (variable)
+                      (variable)))
+                  (exp
+                    (apply
+                      (variable)
+                      (variable)))))))
+          (bind
+            (variable)
+            (variable))
+          (exp
+            (apply
+              (variable)
+              (variable))))))))
+
+================================================================================
+lookahead: statements with case, if and let, which have arrows of their own
+================================================================================
+
+f = do
+  case m of
+    Some v -> pure v
+    None -> pure 0
+  if c then pure 1 else pure 2
+  let g y | Some z <- y = z
+          | otherwise = 0
+  r <- pure 3
+  pure r
+
+--------------------------------------------------------------------------------
+
+(daml
+  (declarations
+    (bind
+      (variable)
+      (match
+        (do
+          (exp
+            (case
+              (variable)
+              (alternatives
+                (alternative
+                  (apply
+                    (constructor)
+                    (variable))
+                  (match
+                    (apply
+                      (variable)
+                      (variable))))
+                (alternative
+                  (constructor)
+                  (match
+                    (apply
+                      (variable)
+                      (literal
+                        (integer))))))))
+          (exp
+            (conditional
+              (variable)
+              (apply
+                (variable)
+                (literal
+                  (integer)))
+              (apply
+                (variable)
+                (literal
+                  (integer)))))
+          (let
+            (local_binds
+              (function
+                (variable)
+                (patterns
+                  (variable))
+                (match
+                  (guards
+                    (pattern_guard
+                      (apply
+                        (constructor)
+                        (variable))
+                      (variable)))
+                  (variable))
+                (match
+                  (guards
+                    (boolean
+                      (variable)))
+                  (literal
+                    (integer))))))
+          (bind
+            (variable)
+            (apply
+              (variable)
+              (literal
+                (integer))))
+          (exp
+            (apply
+              (variable)
+              (variable))))))))
+
+================================================================================
+lookahead: strict and lazy patterns
+================================================================================
+
+f = do
+  !x <- a
+  ~(y, z) <- b
+  pure (x, y, z)
+
+--------------------------------------------------------------------------------
+
+(daml
+  (declarations
+    (bind
+      (variable)
+      (match
+        (do
+          (bind
+            (strict
+              (variable))
+            (variable))
+          (bind
+            (irrefutable
+              (tuple
+                (variable)
+                (variable)))
+            (variable))
+          (exp
+            (apply
+              (variable)
+              (tuple
+                (variable)
+                (variable)
+                (variable)))))))))
+
+================================================================================
+lookahead: record patterns, with fields after with and in braces
+================================================================================
+
+f = do
+  (T with a; b) <- fetch c
+  U { d = e } <- fetch g
+  pure a
+
+--------------------------------------------------------------------------------
+
+(daml
+  (declarations
+    (bind
+      (variable)
+      (match
+        (do
+          (bind
+            (parens
+              (record
+                (constructor)
+                (field_pattern
+                  (field_name
+                    (variable)))
+                (field_pattern
+                  (field_name
+                    (variable)))))
+            (apply
+              (variable)
+              (variable)))
+          (bind
+            (record
+              (constructor)
+              (field_pattern
+                (field_name
+                  (variable))
+                (variable)))
+            (apply
+              (variable)
+              (variable)))
+          (exp
+            (apply
+              (variable)
+              (variable))))))))
+
+================================================================================
+lookahead: a bind over several lines, with brackets at the left margin
+================================================================================
+
+f = do
+  (a,
+   b) <-
+    pair
+  [c,
+d] <- list
+  pure a
+
+--------------------------------------------------------------------------------
+
+(daml
+  (declarations
+    (bind
+      (variable)
+      (match
+        (do
+          (bind
+            (tuple
+              (variable)
+              (variable))
+            (variable))
+          (bind
+            (list
+              (variable)
+              (variable))
+            (variable))
+          (exp
+            (apply
+              (variable)
+              (variable))))))))
+
+================================================================================
+lookahead: explicit semicolons and braces
+================================================================================
+
+f = do { a <- b; c; d <- e; pure d }
+
+g = do a <- b; c
+
+--------------------------------------------------------------------------------
+
+(daml
+  (declarations
+    (bind
+      (variable)
+      (match
+        (do
+          (bind
+            (variable)
+            (variable))
+          (exp
+            (variable))
+          (bind
+            (variable)
+            (variable))
+          (exp
+            (apply
+              (variable)
+              (variable))))))
+    (bind
+      (variable)
+      (match
+        (do
+          (bind
+            (variable)
+            (variable))
+          (exp
+            (variable)))))))
+
+================================================================================
+lookahead: arrows inside brackets belong to what is in them
+================================================================================
+
+f = do
+  pure [x | x <- xs]
+  g (\y -> y) (do z <- w; pure z)
+  pure ()
+
+--------------------------------------------------------------------------------
+
+(daml
+  (declarations
+    (bind
+      (variable)
+      (match
+        (do
+          (exp
+            (apply
+              (variable)
+              (list_comprehension
+                (variable)
+                (qualifiers
+                  (generator
+                    (variable)
+                    (variable))))))
+          (exp
+            (apply
+              (apply
+                (variable)
+                (parens
+                  (lambda
+                    (patterns
+                      (variable))
+                    (variable))))
+              (parens
+                (do
+                  (bind
+                    (variable)
+                    (variable))
+                  (exp
+                    (apply
+                      (variable)
+                      (variable)))))))
+          (exp
+            (apply
+              (variable)
+              (unit))))))))
+
+================================================================================
+lookahead: comments and line breaks around the arrow
+================================================================================
+
+f = do
+  x {- c -} <- a -- d
+  y
+    <- b
+  pure x
+
+--------------------------------------------------------------------------------
+
+(daml
+  (declarations
+    (bind
+      (variable)
+      (match
+        (do
+          (bind
+            (variable)
+            (comment)
+            (variable))
+          (comment)
+          (bind
+            (variable)
+            (variable))
+          (exp
+            (apply
+              (variable)
+              (variable))))))))
+
+================================================================================
+lookahead: signatures: several names, several lines, in let and where
+================================================================================
+
+f, g : Int -> Int
+
+h
+  : Text
+  -> Text
+
+k = let a : Int
+        a = 1
+    in a
+  where
+    b : Int
+    b = 2
+
+--------------------------------------------------------------------------------
+
+(daml
+  (declarations
+    (signature
+      (binding_list
+        (variable)
+        (variable))
+      (function
+        (name)
+        (name)))
+    (signature
+      (variable)
+      (function
+        (name)
+        (name)))
+    (bind
+      (variable)
+      (match
+        (let_in
+          (local_binds
+            (signature
+              (variable)
+              (name))
+            (bind
+              (variable)
+              (match
+                (literal
+                  (integer)))))
+          (variable)))
+      (local_binds
+        (signature
+          (variable)
+          (name))
+        (bind
+          (variable)
+          (match
+            (literal
+              (integer))))))))
+
+================================================================================
+lookahead: bindings that are no functions
+================================================================================
+
+x : Int = 5
+
+y | c = 1
+  | otherwise = 2
+
+(a, b) = p
+
+Some z = q
+
+--------------------------------------------------------------------------------
+
+(daml
+  (declarations
+    (bind
+      (signature
+        (variable)
+        (name))
+      (match
+        (literal
+          (integer))))
+    (bind
+      (variable)
+      (match
+        (guards
+          (boolean
+            (variable)))
+        (literal
+          (integer)))
+      (match
+        (guards
+          (boolean
+            (variable)))
+        (literal
+          (integer))))
+    (bind
+      (tuple
+        (variable)
+        (variable))
+      (match
+        (variable)))
+    (bind
+      (apply
+        (constructor)
+        (variable))
+      (match
+        (variable)))))
+
+================================================================================
+lookahead: functions: literals, guards, marks, brackets, records
+================================================================================
+
+f 0 "a" 'b' = 1
+f n _ _ | n > 0 = 2
+
+g !x y@(Some z) [a, b] = x
+
+h (T with a) = a
+
+a <+> b = c
+
+(k x) y = x
+
+m `n` o = o
+
+--------------------------------------------------------------------------------
+
+(daml
+  (declarations
+    (function
+      (variable)
+      (patterns
+        (literal
+          (integer))
+        (literal
+          (string))
+        (literal
+          (char)))
+      (match
+        (literal
+          (integer))))
+    (function
+      (variable)
+      (patterns
+        (variable)
+        (wildcard)
+        (wildcard))
+      (match
+        (guards
+          (boolean
+            (infix
+              (variable)
+              (operator)
+              (literal
+                (integer)))))
+        (literal
+          (integer))))
+    (function
+      (variable)
+      (patterns
+        (strict
+          (variable))
+        (as
+          (variable)
+          (parens
+            (apply
+              (constructor)
+              (variable))))
+        (list
+          (variable)
+          (variable)))
+      (match
+        (variable)))
+    (function
+      (variable)
+      (patterns
+        (parens
+          (record
+            (constructor)
+            (field_pattern
+              (field_name
+                (variable))))))
+      (match
+        (variable)))
+    (function
+      (infix
+        (variable)
+        (operator)
+        (variable))
+      (match
+        (variable)))
+    (function
+      (function_head_parens
+        (variable)
+        (patterns
+          (variable)))
+      (patterns
+        (variable))
+      (match
+        (variable)))
+    (function
+      (infix
+        (variable)
+        (infix_id
+          (variable))
+        (variable))
+      (match
+        (variable)))))
+
+================================================================================
+lookahead: a top-level expression, and names that are words elsewhere
+================================================================================
+
+makeLenses ''A
+
+choice x = x
+
+signatory : Int
+signatory = 1
+
+--------------------------------------------------------------------------------
+
+(daml
+  (declarations
+    (top_splice
+      (apply
+        (variable)
+        (th_quoted_name
+          (name))))
+    (function
+      (variable)
+      (patterns
+        (variable))
+      (match
+        (variable)))
+    (signature
+      (variable)
+      (name))
+    (bind
+      (variable)
+      (match
+        (literal
+          (integer))))))
+
+================================================================================
+lookahead: methods in a class, an instance and an interface
+================================================================================
+
+class C a where
+  m : a -> Int
+  m _ = 0
+
+instance C Int where
+  m x = x
+
+interface I where
+  viewtype V
+  getOwner : Party
+  choice Ch : ()
+    controller getOwner this
+    do pure ()
+
+--------------------------------------------------------------------------------
+
+(daml
+  (declarations
+    (class
+      (name)
+      (type_params
+        (variable))
+      (class_declarations
+        (signature
+          (variable)
+          (function
+            (variable)
+            (name)))
+        (function
+          (variable)
+          (patterns
+            (wildcard))
+          (match
+            (literal
+              (integer))))))
+    (instance
+      (name)
+      (type_patterns
+        (name))
+      (instance_declarations
+        (function
+          (variable)
+          (patterns
+            (variable))
+          (match
+            (variable)))))
+    (interface_declaration
+      (name)
+      (interface_body
+        (viewtype_clause
+          (name))
+        (signature
+          (variable)
+          (name))
+        (choice_declaration
+          (name)
+          (unit)
+          (controller_clause
+            (apply
+              (variable)
+              (variable)))
+          (do
+            (exp
+              (apply
+                (variable)
+                (unit)))))))))

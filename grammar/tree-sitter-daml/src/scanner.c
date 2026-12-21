@@ -165,6 +165,9 @@ typedef enum {
   VARSYM,
   CONSYM,
   CHOICE_BODY,
+  BIND_STATEMENT,
+  DECL_SIGNATURE,
+  DECL_FUNCTION,
   UPDATE,
 } Symbol;
 
@@ -223,6 +226,9 @@ static const char *sym_names[] = {
   "varsym",
   "consym",
   "choice_body",
+  "bind_statement",
+  "decl_signature",
+  "decl_function",
   "update",
 };
 
@@ -2928,6 +2934,34 @@ static Symbol newline_extras(Env *env, Space space) {
   return process_token_safe(env, next);
 }
 
+static Symbol bind_statement_prefix(Env *env, Lexed next);
+
+/**
+ * Daml: a layout start or a semicolon is the last thing a newline gives rise to when the line starts with a plain
+ * token (a name, a literal, a bracket): all that is left to do then is to leave newline mode. Upstream does that in a
+ * run of its own, which emits one more zero-width token just to record the state. Here the state is final with the
+ * layout token itself.
+ *
+ * This matters after an edit. The parser takes an old node only when the scanner was in the same state before it as
+ * it is now. When the old state-recording token can't be used again (it follows the edited line), the node after it is
+ * compared against the state of the layout token before, mid-newline: never the same, so the node was skipped whole,
+ * and the nodes after it one after another, each for being compared one token too early.
+ */
+static Symbol newline_last(Env *env, Symbol result) {
+  if (result != FAIL && !env->state->newline.eof) {
+    switch (env->state->newline.end) {
+      case LNothing:
+      case LUpper:
+        reset_newline(env);
+        break;
+      // Operators at the start of a line are read with the newline in mind, and layouts may end at other tokens.
+      default:
+        break;
+    }
+  }
+  return result;
+}
+
 // Don't finish newline processing before pragmas – they are indicators of layout indent, but since they are extras,
 // they cannot consume a semicolon, so when there's a pragma on a line of its own, we would get two semicolons if we
 // finished here.
@@ -2942,14 +2976,16 @@ static Symbol newline_process(Env *env) {
   Space space = skip_whitespace(env);
   MARK("newline_post");
   if (env->state->newline.unsafe) SEQ(newline_extras(env, space));
-  if (!env->state->newline.eof) SEQ(start_layout_newline(env));
+  if (!env->state->newline.eof) SEQ(newline_last(env, start_layout_newline(env)));
   // TODO it is only necessary to run this late because of very few situations, like nondecreasing indent.
   // But it has the consequence that whitespace is included in the parent in nested layouts.
   // Maybe there's a way to run it before and after `start_layout_newline` with conditions.
-  SEQ(semicolon(env));
+  SEQ(newline_last(env, semicolon(env)));
   reset_newline(env);
   if (uninitialized(env)) SEQ(process_token_init(env, indent, end));
   else {
+    // Daml: a statement that starts with `!` or `~` binds; say so before the mark becomes a token.
+    SEQ(bind_statement_prefix(env, end));
     SEQ(process_token_symop(env, true, end));
     SEQ(process_token_splice(env, end));
   }
@@ -3389,6 +3425,400 @@ static Symbol end_layout_colon(Env *env) {
   return FAIL;
 }
 
+// --------------------------------------------------------------------------------------------------------
+// Daml: lookahead that tells the parser what a statement or a declaration is at its first token
+// --------------------------------------------------------------------------------------------------------
+
+/**
+ * Daml: upstream lets the parser find out by trying what starts at a variable: in a `do` block `p <- e` and `e` start
+ * alike, and so do a signature, a function, a pattern binding and a top-level expression. It reads them all ways at
+ * once until a later token decides. Nodes built in the meantime can't be reused after an edit, so a file of functions
+ * and `do` blocks was parsed almost anew after every keystroke.
+ *
+ * Here the scanner looks ahead from the start of a statement or declaration instead, and emits a zero-width token
+ * that says what it is. For statements the token is required, so the parser never tries both readings. For
+ * declarations it is optional and only emitted for the plain forms, a signature of variables and a function of a name
+ * and argument patterns; everything else (pattern bindings, operators being defined, heads in parentheses) is left to
+ * the parser as before.
+ *
+ * The lookahead advances the lexer and can't take that back, so it may only be followed by a zero-width token or by
+ * giving up the scan: it runs last, when nothing else had a token to emit here. Unlike newline lookahead it copies
+ * whitespace and comments to the lookahead buffer rather than skipping them.
+ */
+
+typedef enum {
+  // A digit, or anything else that needs no telling apart.
+  DtOther,
+  // A name that starts in lower case or with an underscore; this includes the words of the language.
+  DtWord,
+  DtUpper,
+  DtOpen,
+  DtClose,
+  // A string or a character.
+  DtText,
+  DtComma,
+  DtSemi,
+  DtEquals,
+  DtBar,
+  DtColon,
+  DtLeftArrow,
+  DtRightArrow,
+  DtLambda,
+  // `!`, `~` and `@` where they mark a pattern rather than combine two operands.
+  DtMark,
+  // The dot of a qualified name or a projection.
+  DtDot,
+  DtOperator,
+  // `where`, `in`, `then`, `else`, `deriving`: they end layouts.
+  DtLayoutWord,
+} DamlToken;
+
+typedef struct {
+  // How far to move the lookahead past the token.
+  uint32_t reset;
+  // The brackets and braces opened since the start.
+  uint32_t brackets;
+} DamlLookahead;
+
+/**
+ * Move the lookahead past whitespace and comments.
+ * Return whether that passed a line break; `indent` is then the indent of the line the next token starts.
+ */
+static bool daml_blank(Env *env, uint32_t *indent) {
+  bool line_break = false;
+  for (;;) {
+    int32_t c = peek0(env);
+    if (c == 0 && is_eof(env)) return line_break;
+    if (is_newline(c)) {
+      line_break = true;
+      *indent = 0;
+      reset_lookahead_to(env, 1);
+    }
+    else if (c == '\t') {
+      *indent += 8;
+      reset_lookahead_to(env, 1);
+    }
+    else if (is_space_char(c)) {
+      (*indent)++;
+      reset_lookahead_to(env, 1);
+    }
+    else switch (lex_extras(env, *indent == 0)) {
+      case LPragma:
+      case LBlockComment:
+        *indent = consume_block_comment(env, *indent + 2);
+        reset_lookahead(env);
+        break;
+      case LLineComment:
+        take_line(env);
+        reset_lookahead(env);
+        break;
+      case LCppElse:
+      case LCpp:
+        take_line_escaped_newline(env);
+        reset_lookahead(env);
+        break;
+      default:
+        return line_break;
+    }
+  }
+}
+
+/**
+ * Classify the token at the lookahead, keep count of the brackets, and note how long the token is.
+ */
+static DamlToken daml_token(Env *env, DamlLookahead *look) {
+  Lexed next = lex(env, false);
+  look->reset = 1;
+  switch (next) {
+    case LBraceOpen:
+      look->brackets++;
+      return DtOpen;
+    case LUnboxedClose:
+      look->reset = 2;
+      return DtClose;
+    case LQuoteClose:
+      look->reset = symop_lookahead(env) + 1;
+      return DtClose;
+    case LBraceClose:
+      return DtClose;
+    case LUpper:
+      look->reset = conid(env);
+      return DtUpper;
+    case LWhere:
+    case LIn:
+    case LThen:
+    case LElse:
+    case LDeriving:
+      look->reset = advance_while(env, 1, is_id_char);
+      return DtLayoutWord;
+    case LSemi:
+      return DtSemi;
+    case LTick:
+      return DtOperator;
+    case LDotId:
+      return DtDot;
+    case LBar:
+      return DtBar;
+    case LArrow:
+      look->reset = symop_lookahead(env);
+      return DtRightArrow;
+    case LBang:
+    case LTilde:
+    case LAt:
+      look->reset = symop_lookahead(env);
+      return DtMark;
+    case LTexpCloser:
+    case LBracketOpen:
+    case LModule:
+    case LNothing:
+      break;
+    default:
+      look->reset = symop_lookahead(env);
+      if (look->reset == 0) look->reset = 1;
+      return DtOperator;
+  }
+  int32_t c = peek0(env);
+  switch (c) {
+    case ')':
+    case ']':
+      return DtClose;
+    case '(':
+    case '[':
+      look->brackets++;
+      return DtOpen;
+    case ',':
+      return DtComma;
+    case '"':
+      look->reset = take_string_literal(env);
+      return DtText;
+    case '\'':
+      look->reset = take_char_literal(env);
+      return DtText;
+    case 0x2190: // ←
+      return DtLeftArrow;
+    default:
+      break;
+  }
+  if (symop_char(c)) {
+    // What `lex` leaves alone are the reserved operators.
+    uint32_t len = symop_lookahead(env);
+    if (len > 0) look->reset = len;
+    if (len == 2 && seq(env, "<-")) return DtLeftArrow;
+    if (len == 1) switch (c) {
+      case '=':
+        return DtEquals;
+      case ':':
+        return DtColon;
+      case '\\':
+        return DtLambda;
+      default:
+        break;
+    }
+    return DtOperator;
+  }
+  if (varid_start_char(c)) {
+    look->reset = advance_while(env, 1, is_id_char);
+    return DtWord;
+  }
+  return DtOther;
+}
+
+/**
+ * A closing bracket or brace: whether it closes one that was opened since the start.
+ */
+static bool daml_close(DamlLookahead *look) {
+  if (look->brackets == 0) return false;
+  look->brackets--;
+  return true;
+}
+
+/**
+ * The scanner's own lookahead for classes and types skips whitespace instead of copying it, which leaves the buffer
+ * unfit for this one. The two are never wanted at the same position; should they be, this one stands back.
+ */
+static bool daml_lookahead_possible(Env *env) {
+  return !(valid(env, CONTEXT) || valid(env, INFIX) || valid(env, DATA_INFIX) || valid(env, TYPE_INSTANCE));
+}
+
+/**
+ * Words that start an expression with arrows of its own, or end what could be a pattern.
+ */
+static bool bind_stop_word(Env *env) {
+  switch (peek0(env)) {
+    case 'c':
+      return token(env, "case");
+    case 'd':
+      return token(env, "do");
+    case 'i':
+      return token(env, "if");
+    case 'l':
+      return token(env, "let");
+    case 'm':
+      return token(env, "mdo");
+    case 'o':
+      return token(env, "of");
+    case 'r':
+      return token(env, "rec");
+    case 't':
+      return token(env, "try");
+    default:
+      return false;
+  }
+}
+
+/**
+ * Emit the zero-width token of a binding statement when one starts here.
+ *
+ * An arrow belongs to the statement when it is outside of brackets and no word came before it that starts something
+ * with arrows of its own: a nested `do`, a `case`, `if` or `let` (their guards), a lambda. A pattern contains none of
+ * those. The statement ends where a line outside of brackets starts at the block's indent or left of it, at a `;`, or
+ * at whatever closes the brackets or braces around the block.
+ *
+ * Must run last: see above.
+ */
+static Symbol bind_statement(Env *env) {
+  if (!valid(env, BIND_STATEMENT) || !daml_lookahead_possible(env)) return FAIL;
+  dbg("bind lookahead\n");
+  DamlLookahead look = {.reset = 0};
+  uint32_t indent = 0;
+  for (;;) {
+    bool line_start = daml_blank(env, &indent);
+    if (peek0(env) == 0 && is_eof(env)) return FAIL;
+    // A line that starts outside of brackets and braces, at the block's indent or left of it, is not the statement's.
+    if (line_start && look.brackets == 0 && indent <= current_indent(env) && current_context(env) != Braces) return FAIL;
+    bool top = look.brackets == 0;
+    switch (daml_token(env, &look)) {
+      case DtClose:
+        if (!daml_close(&look)) return FAIL;
+        break;
+      case DtLeftArrow:
+        if (top) return finish(BIND_STATEMENT, "bind");
+        break;
+      case DtRightArrow:
+      case DtLambda:
+      case DtLayoutWord:
+      case DtSemi:
+      case DtComma:
+        if (top) return FAIL;
+        break;
+      case DtWord:
+        if (top && bind_stop_word(env)) return FAIL;
+        break;
+      default:
+        break;
+    }
+    reset_lookahead_to(env, look.reset);
+  }
+}
+
+/**
+ * A statement that starts with a strictness or laziness mark (`!x <- e`, `~(a, b) <- e`) binds: no expression starts
+ * with one. Those marks are tokens of the scanner, so this is decided before them, without lookahead.
+ */
+static Symbol bind_statement_prefix(Env *env, Lexed next) {
+  if (valid(env, BIND_STATEMENT) && (next == LBang || next == LTilde)) return finish(BIND_STATEMENT, "bind prefix");
+  return FAIL;
+}
+
+/**
+ * Words that are not the name of a function or of one of its arguments: those that start another declaration or an
+ * expression, and those that go on with something a function's head doesn't have.
+ */
+static bool decl_stop_word(Env *env) {
+  static const char *words[] = {
+    "case", "class", "data", "default", "deriving", "do", "exception", "forall", "foreign", "if", "import", "infix",
+    "infixl", "infixr", "instance", "interface", "let", "mdo", "module", "newtype", "of", "pattern", "rec", "template",
+    "try", "type", "with",
+  };
+  return any_token_from(env, sizeof(words) / sizeof(*words), words, 0);
+}
+
+/**
+ * Emit the zero-width token of a signature or of a function when a plain one starts here.
+ *
+ * A signature: variables separated by commas, a `:`, and no `=` up to the end of the declaration (with one, it is a
+ * pattern binding with a type). A function: a variable, at least one argument made of names, literals and brackets, and
+ * then `=` or the `|` of a guard. Anything else in between (an operator, a word of the language) means a form that is
+ * left to the parser.
+ *
+ * Must run last: see above.
+ */
+static Symbol decl_head(Env *env) {
+  if (!(valid(env, DECL_SIGNATURE) || valid(env, DECL_FUNCTION)) || !daml_lookahead_possible(env)) return FAIL;
+  dbg("declaration lookahead\n");
+  DamlLookahead look = {.reset = 0};
+  uint32_t indent = 0;
+  // The declaration's name is the first token.
+  bool first = true;
+  // Only variables and commas so far, as before the `:` of a signature.
+  bool names = true;
+  bool after_comma = false;
+  uint32_t arguments = 0;
+  // After the `:` of a signature.
+  bool type = false;
+  for (;;) {
+    bool line_start = daml_blank(env, &indent);
+    bool end = peek0(env) == 0 && is_eof(env);
+    if (!first && line_start && look.brackets == 0 && indent <= current_indent(env) && current_context(env) != Braces)
+      end = true;
+    if (end) return type ? finish_if_valid(env, DECL_SIGNATURE, "signature") : FAIL;
+    bool top = look.brackets == 0;
+    DamlToken next = daml_token(env, &look);
+    if (first && (next != DtWord || decl_stop_word(env))) return FAIL;
+    if (next == DtClose && !daml_close(&look)) next = DtSemi;
+    else if (!top) next = DtOther;
+    if (type) switch (next) {
+      case DtEquals:
+      case DtLeftArrow:
+        return FAIL;
+      case DtSemi:
+      case DtComma:
+      case DtLayoutWord:
+        return finish_if_valid(env, DECL_SIGNATURE, "signature");
+      default:
+        break;
+    }
+    else if (!first) switch (next) {
+      case DtComma:
+        if (!names || after_comma) return FAIL;
+        after_comma = true;
+        break;
+      case DtWord:
+        if (decl_stop_word(env)) return FAIL;
+        if (after_comma) after_comma = false;
+        else {
+          names = false;
+          arguments++;
+        }
+        break;
+      case DtColon:
+        if (!names || after_comma) return FAIL;
+        type = true;
+        break;
+      case DtEquals:
+      case DtBar:
+        return arguments > 0 && !after_comma ? finish_if_valid(env, DECL_FUNCTION, "function") : FAIL;
+      case DtUpper:
+      case DtText:
+      case DtOther:
+      case DtOpen:
+        if (after_comma) return FAIL;
+        names = false;
+        arguments++;
+        break;
+      case DtMark:
+      case DtDot:
+        if (after_comma) return FAIL;
+        names = false;
+        break;
+      default:
+        return FAIL;
+    }
+    first = false;
+    reset_lookahead_to(env, look.reset);
+  }
+}
+
 static Symbol interior(Env *env, bool whitespace) {
   Lexed next = lex(env, false);
   dbg("interior, column %d, ws %d, token %s\n", column(env), whitespace, token_names[next]);
@@ -3396,10 +3826,12 @@ static Symbol interior(Env *env, bool whitespace) {
   SEQ(choice_body(env));
   SEQ(end_layout_colon(env));
   SEQ(process_token_interior(env, next));
+  SEQ(bind_statement_prefix(env, next));
   SEQ(process_token_symop(env, whitespace, next));
   SEQ(process_token_constraint(env));
   SEQ(process_token_splice(env, next));
-  return FAIL;
+  SEQ(bind_statement(env));
+  return decl_head(env);
 }
 
 // --------------------------------------------------------------------------------------------------------

@@ -83,6 +83,35 @@
   `_cmd_choice_body`, before `UPDATE`), emitted with zero width before a `do` where a choice's body
   may start (`choice_body`, first in `interior`). Haskell lets a `do` block be an argument, so
   without it `controller a :: b` followed by `do` would read as `b do …`.
+- **What a statement or a declaration is, told by the scanner** (`src/scanner.c`, the section
+  "Daml: lookahead that tells the parser…"; three externals after `_cmd_choice_body`). Upstream
+  finds out by trying: a statement of a `do` block is read as `p <- e` and as `e`, a declaration as
+  a signature, a function, a pattern binding and a top-level expression, all at once until a later
+  token decides. Nodes built in the meantime can't be reused after an edit, so one typed letter
+  made the parser lex 44% of a 5 000-line file again. Now the scanner looks ahead from the first
+  token and emits a zero-width token:
+  - `_cond_bind_statement`, required before the generator of a `do` block (`_bind_statement` in
+    `grammar/exp.js`, aliased to `bind` as before; guards and list comprehensions keep
+    `generator`). It is emitted when a `<-` follows outside of brackets before the statement ends
+    and before any word that brings arrows of its own (`do`, `case`, `if`, `let`, a lambda), or
+    when the statement starts with `!` or `~`.
+  - `_cond_decl_signature` and `_cond_decl_function`, optional at the start of `signature` and
+    `function` (`grammar/decl.js`), emitted for the plain forms only: `f, g : T` without a `=`
+    before the declaration ends, and `f x y =` or `f x y |` with arguments made of names, literals
+    and brackets. Every other form goes without a token and is read as upstream reads it, so the
+    conflicts in `grammar/conflicts.js` stay as they are.
+
+  The expected trees of all inherited and Daml tests are unchanged; `test/corpus/daml/lookahead.txt`
+  holds the forms the lookahead decides, its expectations taken from the grammar before the change.
+  The lookahead copies what it reads to the scanner's lookahead buffer (newline lookahead skips
+  whitespace instead), and it runs last in `interior`: the lexer can't go back, so only a
+  zero-width token or nothing may follow it.
+- **The newline state is final with the layout token** (`newline_last` in `src/scanner.c`): when a
+  line starts with a plain token, the semicolon or layout start a newline gives rise to leaves
+  newline mode itself, where upstream emits one more zero-width token just to record that. The
+  parser reuses an old node only if the scanner's state before it is the same as now; with the
+  recording token invalidated by an edit on the line above, the node after it was compared with
+  the state mid-newline, never equal, and skipped whole (see "Whole nodes skipped" below).
 - Our own `package.json` (private, only the pinned CLI), `tree-sitter.json` (file type `.daml`,
   scope `source.daml`), `.gitignore`, `.gitattributes`, `.editorconfig`, `README.md`; our
   copyright line added to `LICENSE`.
@@ -140,6 +169,26 @@ the seed passes with the CLI.
 Replay in the grammar directory:
 `TREE_SITTER_SEED=987 npx tree-sitter fuzz --iterations 1 -i "cpp: newline after decl in layout with one-way if"`.
 PowerShell uses `$env:TREE_SITTER_SEED='987'` before the command.
+
+## Whole nodes skipped after an edit (tree-sitter runtime)
+
+Seen once the parser stopped reading statements several ways at once (which had kept it from
+reusing anything nearby, and so hid this). After an edit the runtime marks as changed every token
+on the edited line and on the first line of each node whose leading whitespace starts on that
+line, in practice the next line. Where one of those tokens is zero-width and changes the scanner's
+state (the end of a bracket's context, the end of a layout), the old node that starts at the same
+position is compared with the scanner's state before that token is lexed again: not equal, and
+`ts_parser__reuse_node` then skips the node whole instead of going into it. That node is often
+the rest of a block, and the nodes after it follow for the same reason. So an edit above a line
+with brackets can still make the parser lex to the end of the block or further: in real files a
+typed letter costs 2.6% of the tokens at the median and 8% at the 90th percentile, with single
+cases up to two thirds of a file (before the change: 28% at the median, 47% at the 90th).
+
+The scanner can't prevent it (`newline_last` removes the most frequent case, a statement or
+declaration on the next line). Going into the node where the states differ, as the runtime does
+for a node with changes, would; that is a change to `lib/src/parser.c` to propose upstream, or a
+patch in `runtime-patches/` for the runtimes we build (the CLI, and so the tests and `perf.mjs`,
+would not have it).
 
 ## Reuse after error recovery (inherited limitation)
 

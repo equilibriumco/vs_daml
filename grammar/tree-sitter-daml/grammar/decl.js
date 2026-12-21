@@ -38,6 +38,8 @@ module.exports = {
   _var_binding_list: $ => sep2(',', field('name', $._var)),
 
   signature: $ => seq(
+    // Daml: the scanner's token for a plain signature (grammar/externals.js).
+    optional($._cond_decl_signature),
     choice(
       field('name', $._var),
       field('names', alias($._var_binding_list, $.binding_list)),
@@ -102,6 +104,8 @@ module.exports = {
   ),
 
   function: $ => seq(
+    // Daml: the scanner's token for a plain function (grammar/externals.js).
+    optional($._cond_decl_function),
     $._function_head,
     $._bind_matches,
   ),

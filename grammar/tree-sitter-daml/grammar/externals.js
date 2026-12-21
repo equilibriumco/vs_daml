@@ -180,6 +180,19 @@ module.exports = {
     // instead of becoming an argument of its last expression.
     $._cmd_choice_body,
 
+    // Daml: a zero-width token before a statement of a `do` block that binds a pattern (`p <- e`). The scanner looks
+    // ahead for the arrow, so the parser knows what the statement is at its first token and doesn't have to read it
+    // both as a pattern and as an expression until it gets to the arrow. Nodes built while the parser weighs several
+    // readings can't be reused after an edit.
+    $._cond_bind_statement,
+
+    // Daml: zero-width tokens before a signature and before a function, for the same reason. The scanner emits them
+    // for the plain forms only (`f, g : T`, `f x y = …`), so they are optional: a declaration without one is read
+    // the way upstream reads it, as a signature, a function, a pattern binding and an expression until a later
+    // token decides.
+    $._cond_decl_signature,
+    $._cond_decl_function,
+
     // The newline is used as a dummy symbol that is emitted whenever the scanner has to update its state even though
     // the current position must be parsed by the grammar.
     /\n/,
