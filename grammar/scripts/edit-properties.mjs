@@ -23,8 +23,9 @@
 // With --through-errors every case goes through a text with errors, which is where an editor
 // spends its time: one to three random edits that leave the file broken, then the way back, once
 // by undoing them one by one and once by typing the touched lines again. Both must give the tree
-// of the original file. The failures are grouped by the node that was expected and the one found
-// in its place.
+// of the original file. A text is broken also when the parser only made up a token to get through
+// it (a closing bracket, the end of a layout), which the printed tree doesn't show. The failures
+// are grouped by the node that was expected and the one found in its place.
 //
 //   node grammar/scripts/edit-properties.mjs --through-errors [--cases N] [--seed S]
 // Failure examples print a --replay command to run from the repository root. Its base64url
@@ -136,14 +137,29 @@ export function sourceFiles() {
 // file or time the edit, and differ between the two runs.
 const treeLine = /^\s*([a-z_]+: )?\(/;
 
-/** The lines of the trees `tree-sitter parse` prints for `args`, without what it says around them. */
-export function treeLines(args) {
+function printed(args) {
   const run = spawnSync(binary, ['parse', ...args], { cwd: packageDir, encoding: 'utf8', maxBuffer: 1 << 28 });
   if (run.status === null || run.error) {
     throw new Error(`tree-sitter parse failed: ${run.error ?? run.signal}`);
   }
-  return run.stdout.split(/\r?\n/).filter(l => treeLine.test(l)).map(l => l.trimEnd());
+  return run.stdout;
 }
+
+/** The lines of the trees `tree-sitter parse` prints for `args`, without what it says around them. */
+export function treeLines(args) {
+  return printed(args).split(/\r?\n/).filter(l => treeLine.test(l)).map(l => l.trimEnd());
+}
+
+// After the tree the CLI names the first error, or the first token the parser made up to get past
+// one. A made-up token with no name of its own (a closing bracket, the end of a layout) is in no
+// line of the printed tree, so this note is the only sign of it.
+const errorNote = /\t\((?:ERROR|MISSING)\b[^\n]*\)\s*$/m;
+
+/** Whether what `tree-sitter parse` printed says the text has an error, shown in the tree or not. */
+export const reportsError = output => errorNote.test(output);
+
+/** Whether the text `tree-sitter parse` ends up with for `args` has an error. */
+export const parsesWithErrors = args => reportsError(printed(args));
 
 // The tree the CLI prints.
 const tree = args => treeLines(args).join('\n');
@@ -341,13 +357,14 @@ export function checkThroughErrors({ files, seed, cases, attempts = 20, maxRetyp
       }
       const file = files[Math.floor(rand() * files.length)];
       const text = readFileSync(file, 'utf8');
-      if (!originals.has(file)) originals.set(file, tree([file]));
+      // No tree is kept for a file with errors of its own, shown in its tree or not.
+      if (!originals.has(file)) originals.set(file, parsesWithErrors([file]) ? '' : tree([file]));
       const original = originals.get(file);
       let there;
-      for (let i = 0; i < attempts && !there && original && !hasErrors(original); i++) {
+      for (let i = 0; i < attempts && !there && original; i++) {
         const candidate = thereAndBack(text, randomEdits(text, rand));
         writeFileSync(edited, candidate.edited);
-        if (hasErrors(tree([edited]))) there = candidate;
+        if (parsesWithErrors([edited])) there = candidate;
       }
       if (!there) {
         unbroken++;

@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   applyEdits, toCliEdit, inverseEdit, randomGenerator, randomEdits, sourceFiles, checkCases, compareTrees,
-  retypeEdit, thereAndBack, nodeKind, groupFailures, checkThroughErrors, replayCommand, treeLines,
+  retypeEdit, thereAndBack, nodeKind, groupFailures, checkThroughErrors, replayCommand, treeLines, reportsError, parsesWithErrors,
 } from './edit-properties.mjs';
 
 test('edits apply one after another, each to the text the one before left', () => {
@@ -172,6 +172,30 @@ test('failures are grouped by the node expected and the node found in its place,
     ['bind', 'function', 1, 'b.daml'],
     ['declarations', 'nothing', 1, 'd.daml'],
   ]);
+});
+
+test('a text is broken when the CLI names an error after the tree, also one the tree does not show', () => {
+  const tree = '(daml [0, 0] - [2, 0]\n  (variable [1, 0] - [1, 1]))\n';
+
+  assert.equal(reportsError(tree), false);
+  assert.equal(reportsError(tree + 'a.daml\tParse:    0.21 ms\t   162 bytes/ms\n'), false);
+  assert.equal(reportsError(tree + 'a.daml\tParse:    0.22 ms\t   150 bytes/ms\t(ERROR [2, 0] - [3, 8])\n'), true);
+  // A made-up token with no name of its own is in no line of the tree.
+  assert.equal(reportsError(tree + 'a.daml\tParse:    0.27 ms\t   670 bytes/ms\t(MISSING ";" [2, 2] - [2, 2])\r\n'), true);
+});
+
+test('a text the parser gets through only by making up a token counts as broken', () => {
+  const work = mkdtempSync(join(tmpdir(), 'daml-made-up-'));
+  try {
+    const file = join(work, 'unfinished.daml');
+    writeFileSync(file, 'import A\nimport B\n  f do\n    x <- g\n');
+
+    // The printed tree has no sign of the layout end the parser made up after the imports.
+    assert.doesNotMatch(treeLines([file]).join('\n'), /ERROR|MISSING/);
+    assert.equal(parsesWithErrors([file]), true);
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
 });
 
 test('every case sent through an error had one, and came back both by undoing and by retyping', () => {

@@ -53,8 +53,8 @@ pwsh native/build.ps1 [-Package]                                 # daml_ts.dll f
   tree of a full parse (when the edited text has no errors), and undoing the edits gives the
   original tree back. A node's end may move over whitespace only, which the layout scanner
   inherited from tree-sitter-haskell does depending on the subtrees it reuses. With
-  `--through-errors` every case passes through a broken text and comes back two ways, undone and
-  retyped; that mode is run by hand. Failure examples print a `--replay` command to copy from the
+  `--through-errors` every case passes through a broken text, where an editor spends its time,
+  and comes back two ways, undone and retyped; both must give the original tree. Failure examples print a `--replay` command to copy from the
   repository root; its encoded payload preserves multiline edits and quotes in PowerShell and
   POSIX shells.
 - **Unfinished files:** real files cut at random places, as typing leaves them. The share of a
@@ -78,13 +78,15 @@ pwsh native/build.ps1 [-Package]                                 # daml_ts.dll f
 ## CI
 
 - `.github/workflows/grammar.yml`, on changes under `grammar/` and `native/`: the tests, `tree-sitter
-  fuzz`, the corpus gate, 300 incremental-parsing cases (new seed each run), every seed under the
-  sanitizers and a minute of fuzzing (fixed libFuzzer seed, like `tree-sitter fuzz`: random seeds
-  hit the inherited undo-after-recovery limitation), the parsing speed (reported only: shared
-  runners are too noisy), and the release artifacts through `grammar-artifacts.yml`.
-- `grammar-nightly.yml`, run by hand (Actions → Grammar nightly → Run workflow): ten minutes of fuzzing
-  and 3 000 incremental-parsing cases with a new seed. The corrected layout regressions, and
-  the changed-ranges bug the runtime had until 0.27.3, are documented in `UPSTREAM.md`.
+  fuzz`, the corpus gate, 300 incremental-parsing cases and 300 more through broken texts, every
+  seed under the sanitizers and a minute of fuzzing, the parsing speed (reported only: shared
+  runners are too noisy), and the release artifacts through `grammar-artifacts.yml`. Everything
+  random takes the run's number as its seed: new edits every run, and a failure that can be run
+  again. `scripts/test.ps1` keeps a fixed seed for `tree-sitter fuzz`, so a local run repeats.
+- `grammar-nightly.yml`, run by hand (Actions → Grammar nightly → Run workflow): `tree-sitter fuzz`
+  with a hundred edits a test, ten minutes of fuzzing, and 3 000 incremental-parsing cases each
+  way, all with a new seed. The corrected layout regressions, and the changed-ranges bug the
+  runtime had until 0.27.3, are documented in `UPSTREAM.md`.
 - `grammar-artifacts.yml`: `daml_ts.dll` for x64 and ARM64 (smoke test on x64), the WebAssembly
   module (the CLI fetches wasi-sdk), a source archive with the generated parser.
 

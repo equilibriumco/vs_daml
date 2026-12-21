@@ -200,22 +200,41 @@ without the patch unless they are given `--native`. What checks the patched runt
 tenth of a file of scripts again. That test also says when the patch can go: when it passes with
 a release as it is. Upstream has the same lines on master (2026-12-21) and no report of this.
 
-## Reuse after error recovery (inherited limitation)
+## Undo after error recovery (went with tree-sitter 0.27.3)
 
-Undoing edits through a tree with errors need not give the original tree back: tree-sitter
-reuses nodes that error recovery produced like any other, as long as the undone bytes lie
-outside them. One found instance: an edit breaks an `import` line, recovery closes the
-`imports` block before it, and after the undo the parser keeps that closed block and reads the
-restored `import` as a top-level expression. Unmodified tree-sitter-haskell behaves the same.
-This is why `tree-sitter fuzz` and the fuzzer minute in `grammar.yml` run with fixed seeds and
-only the manual nightly explores new ones: with random seeds about one run in four hits it.
+Until tree-sitter 0.27.3, undoing edits through a tree with errors did not always give the
+original tree back: the runtime reused nodes that error recovery had produced like any other, as
+long as the undone bytes lay outside them. The instance that kept turning up: an edit breaks the
+last `import` line, recovery closes the `imports` block before it, and after the undo the parser
+keeps that closed block and reads the restored `import` as a top-level expression. Unmodified
+tree-sitter-haskell behaved the same. That is why `tree-sitter fuzz` and the fuzzer minute in
+`grammar.yml` ran with fixed seeds from 2026-10-20 to 2026-12-21.
+
+Last reproduced on 2026-12-21, with old builds only. The grammar as it was on 2026-10-26, with
+its CLI 0.27.1, fails 10 of 5 000 through-error cases, all ten of the import kind. The same ten
+fail with 0.27.2 and pass with 0.27.3 on the grammar as it was then, before the scanner told the
+parser what a declaration is, so the release fixed it and not a change of ours. It has a dozen
+corrections to node reuse, among them "don't reuse a node ended by a zero-width token in a split"
+and "make nodes fragile while a finished tree competes". One of the ten, cut down to six lines, is
+replayed by `scanner-regressions.test.mjs` and by the smoke test of `daml_ts.dll`.
+
+Looked for on 2026-12-21 with 0.27.3 and today's grammar, and not found:
+
+- `edit-properties.mjs --through-errors`: 45 000 cases with the CLI (89 545 ways back) and 45 000
+  through `daml_ts.dll`, whose runtime has our patch (89 498 ways back). In the last 15 000 of
+  each a text also counts as broken when the parser only made up a token to get through it, which
+  the CLI's tree doesn't show and the search had passed over until then.
+- Every `import` line of the six files where it was first seen, and four import lines in each of
+  60 more files, broken in twelve ways and brought back by undoing and by retyping: 4 744 ways
+  back with each runtime.
+- `tree-sitter fuzz --iterations 100` with 600 seeds.
+- The fuzzer for fifteen minutes on each of four new libFuzzer seeds (72 014 runs), with the
+  patched runtime under AddressSanitizer.
+
+So the property is a gate: `grammar.yml` runs 300 through-error cases on every push and the
+nightly 3 000, and everything random in CI takes a new seed every run (the run's number, so a
+failure can be run again). What stays true: while the text has errors, the incremental tree and
+the tree of a full parse may differ, because recovery depends on which old nodes it finds; only
+the way back to a text without errors is held to give the same tree.
 A found case replays with `grammar/fuzz/out/daml-fuzzer <saved input>`; the harness prints the
 edits in the format `tree-sitter parse --edits` takes.
-
-Looked for again on 2026-12-20 with tree-sitter 0.27.3 and not found: `tree-sitter fuzz` with
-seeds 1 to 300, and seeds 1 to 20 at `--iterations 100`; the fuzzer for 150 seconds on each of
-three random libFuzzer seeds (about 15 000 runs); `edit-properties.mjs --through-errors` for 3 000
-cases (seed 20261220, 5 971 ways back). The "one run in four" above was measured on 2026-10-15,
-before the corrections of 2026-10-20 and before 0.27.3 fixed the changed ranges, which
-`tree-sitter fuzz` also reports as a failure. The import case was found after those corrections
-and its input wasn't kept, so the limitation stands until a longer search says otherwise.

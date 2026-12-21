@@ -4,8 +4,7 @@ name: Grammar nightly
 # address and undefined-behaviour sanitizers for ten minutes by default, and many more random edits
 # of real files than the push run makes. Hosted Linux is enough, unlike the main Nightly, which
 # waits for a self-hosted Windows runner. Started by hand (Actions > Grammar nightly > Run
-# workflow), not on a schedule: random seeds hit a layout limitation inherited from
-# tree-sitter-haskell (grammar/UPSTREAM.md), so a failure needs a look before it means anything.
+# workflow), not on a schedule.
 on:
   workflow_dispatch:
     inputs:
@@ -40,18 +39,23 @@ jobs:
       - name: Generate the parser
         run: npx tree-sitter generate
 
-      # The corpus tests with a new random seed every run, reported but not failing the run: random
-      # seeds can hit the undo-after-recovery limitation the grammar inherits (UPSTREAM.md).
-      # Targeted regressions for the repaired scanner cases run in the script test suite.
-      - name: Fuzz the corpus tests with a random seed (report only)
+      # Every corpus test edited at random a hundred times and undone, ten times what a push
+      # does. The seed is the run's id, which TREE_SITTER_SEED replays. The CLI exits 0 even when
+      # tests fail, so its output decides.
+      - name: Fuzz the corpus tests with a new seed
+        env:
+          TREE_SITTER_SEED: ${{ github.run_id }}
         run: |
-          npx tree-sitter fuzz > "$RUNNER_TEMP/tree-sitter-fuzz.log" 2>&1 || true
+          npx tree-sitter fuzz --iterations 100 > "$RUNNER_TEMP/tree-sitter-fuzz.log" 2>&1 || true
           {
-            echo '### tree-sitter fuzz, random seed'
+            echo "### tree-sitter fuzz, seed $TREE_SITTER_SEED"
             echo '```'
             grep -E '^fuzz seed:|Incorrect|Unexpected scope change|failed fuzzing' "$RUNNER_TEMP/tree-sitter-fuzz.log" || echo 'every corpus test passed'
             echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY"
+          if grep -q -E 'Incorrect|Unexpected scope change|failed fuzzing' "$RUNNER_TEMP/tree-sitter-fuzz.log"; then
+            exit 1
+          fi
 
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -87,6 +91,10 @@ jobs:
       # Many more random edits of real files than a push makes, with a new seed every run.
       - name: Incremental parsing of the real-world corpus
         run: node ../scripts/edit-properties.mjs --cases 3000 --seed ${{ github.run_id }}
+
+      # And through broken texts: undone, and typed again.
+      - name: Incremental parsing through broken texts
+        run: node ../scripts/edit-properties.mjs --through-errors --cases 3000 --seed ${{ github.run_id }}
 
       - name: Keep what crashed
         if: failure()

@@ -37,11 +37,11 @@ jobs:
       # Random edits to every corpus test, parsed incrementally, then undone: the tree must come
       # back as the test expects it. The CLI exits 0 even when tests fail, so its summary line
       # ("N daml corpus tests failed fuzzing") decides; each failure above it names its seed,
-      # which TREE_SITTER_SEED replays. The seed is fixed: about one random seed in four hits a
-      # layout bug inherited from tree-sitter-haskell. grammar-nightly.yml, run by hand, tries new ones.
+      # which TREE_SITTER_SEED replays. The seed is the run's number: new edits every run, and a
+      # failure that can be run again.
       - name: Fuzz the corpus tests
         env:
-          TREE_SITTER_SEED: '1'
+          TREE_SITTER_SEED: ${{ github.run_number }}
         run: |
           set -o pipefail
           npx tree-sitter fuzz 2>&1 | tee "$RUNNER_TEMP/tree-sitter-fuzz.log"
@@ -80,6 +80,12 @@ jobs:
       - name: Incremental parsing of the real-world corpus
         run: node ../scripts/edit-properties.mjs --cases 300 --seed ${{ github.run_number }}
 
+      # The same through a broken text, where an editor spends its time: edits that leave errors,
+      # then the way back, once by undoing them and once by typing the lines again. Both must give
+      # the tree of the original file.
+      - name: Incremental parsing through broken texts
+        run: node ../scripts/edit-properties.mjs --through-errors --cases 300 --seed ${{ github.run_number }}
+
       # Parsing speed against the budgets (5 000 lines in 40 ms, an edit in 6 ms). Shared runners
       # are too noisy to judge timings, so this reports and doesn't fail; the budgets are checked
       # on a quiet machine with the same command.
@@ -106,13 +112,12 @@ jobs:
           node ../scripts/fuzz-seeds.mjs "$RUNNER_TEMP/seeds"
           "$RUNNER_TEMP/fuzz/daml-fuzzer" -runs=0 -timeout=30 -rss_limit_mb=4096 -artifact_prefix="$RUNNER_TEMP/crashes/" "$RUNNER_TEMP/seeds"
 
-      # A fixed libFuzzer seed, like the fixed seed of `tree-sitter fuzz` above: with a random one,
-      # about one push in four would hit the inherited undo-after-recovery limitation
-      # (grammar/UPSTREAM.md). The nightly keeps exploring with new seeds.
+      # The libFuzzer seed is the run's number, like the seed of `tree-sitter fuzz` above: new
+      # mutations every run. An input that fails is kept below and replays with the fuzzer.
       - name: Fuzz for a minute
         run: |
           mkdir -p "$RUNNER_TEMP/fuzz-work"
-          "$RUNNER_TEMP/fuzz/daml-fuzzer" -seed=1 -max_total_time=60 -timeout=10 -max_len=16384 -rss_limit_mb=4096 \
+          "$RUNNER_TEMP/fuzz/daml-fuzzer" -seed=${{ github.run_number }} -max_total_time=60 -timeout=10 -max_len=16384 -rss_limit_mb=4096 \
             -dict=../fuzz/daml.dict -artifact_prefix="$RUNNER_TEMP/crashes/" "$RUNNER_TEMP/fuzz-work" "$RUNNER_TEMP/seeds"
 
       - name: Keep what crashed

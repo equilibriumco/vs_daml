@@ -136,6 +136,40 @@ static void check_changed_ranges_after_recovery(TSParser *parser) {
   ts_tree_delete(tree);
 }
 
+// A bracket typed after the last import breaks the line, and error recovery closes the imports
+// before it. Until tree-sitter 0.27.3 they stayed closed after the bracket was taken out again,
+// because the runtime reused the nodes recovery had made. Cut down from a real file with Windows
+// line endings.
+static void check_undo_after_recovery(TSParser *parser) {
+  const char original[] =
+      "import Daml.Script\r\n"
+      "import Utilities\r\n"
+      "setup =\r\n"
+      "  script do\r\n"
+      "    [issuer, owner, newOwner] <- allocateParties [\"Bank\", \"Me\", \"You\"]\r\n"
+      "    -- the first one gives its coin to the second, twice\r\n";
+  char text[sizeof original + 2];
+  memcpy(text, original, sizeof original);
+  uint32_t end_of_import = (uint32_t)(strstr(original, "Utilities") - original) + (uint32_t)strlen("Utilities");
+  TSTree *tree = ts_parser_parse_string(parser, NULL, text, (uint32_t)strlen(text));
+  check(!ts_node_has_error(ts_tree_root_node(tree)), "the imports parse without errors");
+  char *expected = ts_node_string(ts_tree_root_node(tree));
+
+  edit_text(tree, text, end_of_import, 0, " (", 2);
+  TSTree *broken = ts_parser_parse_string(parser, tree, text, (uint32_t)strlen(text));
+  check(ts_node_has_error(ts_tree_root_node(broken)), "an open bracket after the last import is an error");
+  edit_text(broken, text, end_of_import, 2, "", 0);
+  TSTree *restored = ts_parser_parse_string(parser, broken, text, (uint32_t)strlen(text));
+  char *actual = ts_node_string(ts_tree_root_node(restored));
+  check(strcmp(text, original) == 0 && strcmp(actual, expected) == 0,
+        "taking the bracket out again leaves the imports as they were");
+  free(expected);
+  free(actual);
+  ts_tree_delete(restored);
+  ts_tree_delete(broken);
+  ts_tree_delete(tree);
+}
+
 static unsigned lexed_tokens;
 
 static void count_lexed_tokens(void *payload, TSLogType type, const char *message) {
@@ -258,6 +292,7 @@ int main(void) {
   check_layout_undo(parser);
   check_bind_suffix_undo(parser);
   check_changed_ranges_after_recovery(parser);
+  check_undo_after_recovery(parser);
   check_edit_reuses_what_follows(parser);
   ts_parser_delete(parser);
 

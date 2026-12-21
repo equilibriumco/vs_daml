@@ -186,9 +186,9 @@ $summary = foreach ($cat in $categories) {
                 $exitCode = $LASTEXITCODE
             }
             # Random edits to every corpus test, parsed incrementally and undone: the tree must
-            # come back as the test expects it. The edits come from a fixed seed, as in CI:
-            # about one random seed in four hits a layout bug inherited from tree-sitter-haskell.
-            # A TREE_SITTER_SEED of your own wins, to replay a failure.
+            # come back as the test expects it. The edits come from a fixed seed, so a run here
+            # can be repeated; CI takes a new seed every run. A TREE_SITTER_SEED of your own wins,
+            # to replay a failure CI found.
             $fuzz = 'not run'
             $fuzzExit = 0
             $fuzzLog = Join-Path $outDir 'tree-sitter-fuzz.log'
