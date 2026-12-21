@@ -53,7 +53,7 @@ jobs:
           cat > "$RUNNER_TEMP/notes.md" <<EOF
           A tree-sitter grammar for Daml, forked from tree-sitter-haskell 0.24.1, built with the tree-sitter $RUNTIME runtime.
 
-          - \`daml_ts-$VERSION-windows-x64.zip\`, \`daml_ts-$VERSION-windows-arm64.zip\`: the tree-sitter runtime and the grammar in one DLL that exports the runtime's C API and \`tree_sitter_daml\`, with headers, import library, symbols and licenses. The ARM64 build is compiled, not tested on ARM64 hardware.
+          - \`daml_ts-$VERSION-windows-x64.zip\`, \`daml_ts-$VERSION-windows-arm64.zip\`: the tree-sitter runtime and the grammar in one DLL that exports the runtime's C API and \`tree_sitter_daml\`, with headers, import library, symbols and licenses. Its runtime is $RUNTIME with the patches in \`runtime-patches/\` of the archive, which make an edit reparse less. The ARM64 build is compiled, not tested on ARM64 hardware.
           - \`tree-sitter-daml-$VERSION.wasm\`: for web-tree-sitter $RUNTIME and \`tree-sitter playground\`.
           - \`tree-sitter-daml-$VERSION.tar.gz\`: the grammar's sources with the generated parser, its queries and tests.
           EOF

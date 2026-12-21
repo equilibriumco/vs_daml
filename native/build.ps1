@@ -12,7 +12,8 @@
     test needs an ARM64 machine.
 
     -Package zips each architecture for a release: the DLL, its PDB and import library, the
-    headers, and the licenses of the grammar and the runtime.
+    headers, the licenses of the grammar and the runtime, and the patches the runtime was built
+    with.
 
 .EXAMPLE
     pwsh native/build.ps1                          both → build/native/<arch>/Release/daml_ts.dll
@@ -83,6 +84,9 @@ foreach ($arch in $Architecture) {
         Copy-Item (Join-Path $dir 'tree-sitter\lib\include\tree_sitter\api.h'), (Join-Path $PSScriptRoot 'include\tree_sitter\tree-sitter-daml.h') $headers
         Copy-Item (Join-Path $grammar 'LICENSE') $stage
         Copy-Item (Join-Path $dir 'tree-sitter\LICENSE') (Join-Path $stage 'LICENSE.tree-sitter')
+        # The runtime in the library is the pinned release with these changes; they go out with it.
+        $patches = Join-Path $PSScriptRoot '..\grammar\runtime-patches'
+        if (Test-Path $patches) { Copy-Item $patches (Join-Path $stage 'runtime-patches') -Recurse }
         $zip = Join-Path $Out "daml_ts-$version-windows-$($arch.ToLowerInvariant()).zip"
         Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zip -Force
         "Packaged $zip"
