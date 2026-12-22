@@ -1,6 +1,6 @@
 # The real-world corpus
 
-Checked 2026-12-21 by `grammar/scripts/corpus-gate.mjs` with tree-sitter CLI 0.27.3, grammar at `b1985f4`,
+Checked 2026-12-21 by `grammar/scripts/corpus-gate.mjs` with tree-sitter CLI 0.27.3, grammar at `362923c`,
 corpus collected 2026-12-21T10:33:56Z (`grammar/test/real-world/manifest.json`).
 
 **Gate: passed.** 790 of 793 files (99.6%) parse without errors;

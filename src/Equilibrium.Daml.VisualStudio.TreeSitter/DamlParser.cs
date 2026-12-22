@@ -35,7 +35,7 @@ public sealed class DamlParser : IDisposable
         {
             throw new ArgumentNullException(nameof(grammar));
         }
-        _parser = NativeMethods.ts_parser_new();
+        _parser = NativeHandle.New(NativeMethods.ts_parser_new());
         if (!NativeMethods.ts_parser_set_language(_parser, grammar.Language))
         {
             _parser.Dispose();
@@ -114,10 +114,10 @@ public sealed class DamlParser : IDisposable
         {
             if (oldTree is null)
             {
-                return NativeMethods.ts_parser_parse_with_options(_parser, IntPtr.Zero, input, options);
+                return NativeHandle.New(NativeMethods.ts_parser_parse_with_options(_parser, IntPtr.Zero, input, options));
             }
             using var old = new HandleLease(oldTree.Handle);
-            return NativeMethods.ts_parser_parse_with_options(_parser, old.Pointer, input, options);
+            return NativeHandle.New(NativeMethods.ts_parser_parse_with_options(_parser, old.Pointer, input, options));
         }
         finally
         {

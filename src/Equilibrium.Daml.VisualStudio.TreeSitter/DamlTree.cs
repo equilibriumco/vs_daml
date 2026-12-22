@@ -27,7 +27,7 @@ public sealed unsafe class DamlTree : IDisposable
     internal TreeHandle Handle { get; }
 
     /// <summary>A tree of the caller's own; the two share their memory, so it costs next to nothing.</summary>
-    public DamlTree Copy() => new(NativeMethods.ts_tree_copy(Handle));
+    public DamlTree Copy() => new(NativeHandle.New(NativeMethods.ts_tree_copy(Handle)));
 
     /// <summary>
     /// Tells the tree that its text changed, before the new text is parsed with it. Changes are told

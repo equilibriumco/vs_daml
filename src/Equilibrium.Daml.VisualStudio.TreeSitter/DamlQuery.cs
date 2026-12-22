@@ -65,7 +65,7 @@ public sealed unsafe class DamlQuery : IDisposable
         // An empty array would be pinned as a null pointer; one byte more changes nothing.
         fixed (byte* start = bytes.Length == 0 ? new byte[1] : bytes)
         {
-            _query = NativeMethods.ts_query_new(grammar.Language, start, (uint)bytes.Length, out errorOffset, out errorType);
+            _query = NativeHandle.New(NativeMethods.ts_query_new(grammar.Language, start, (uint)bytes.Length, out errorOffset, out errorType));
         }
         if (_query.IsInvalid)
         {
@@ -123,7 +123,7 @@ public sealed unsafe class DamlQuery : IDisposable
         }
         using var treeLease = new HandleLease(tree.Handle);
         using var queryLease = new HandleLease(_query);
-        using var cursor = NativeMethods.ts_query_cursor_new();
+        using var cursor = NativeHandle.New(NativeMethods.ts_query_cursor_new());
         NativeMethods.ts_query_cursor_set_byte_range(cursor, DamlTree.Bytes(range.Start), DamlTree.Bytes(range.Start + range.Length));
         NativeMethods.ts_query_cursor_exec(cursor, _query, NativeMethods.ts_tree_root_node(tree.Handle));
         while (NativeMethods.ts_query_cursor_next_match(cursor, out var match))
