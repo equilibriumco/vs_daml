@@ -1,0 +1,4 @@
+[
+  { "lexer": "daml.type", "tree": "daml.function", "reason": "A choice is an operation on a contract; the lexer sees a capitalised name." },
+  { "lexer": "daml.identifier", "tree": "daml.type", "reason": "A type variable is a type; the lexer sees a lower-case name." }
+]

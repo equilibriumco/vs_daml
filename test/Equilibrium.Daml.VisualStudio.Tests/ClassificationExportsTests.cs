@@ -17,19 +17,25 @@ namespace Equilibrium.Daml.VisualStudio.Tests;
 // type per Daml colour with a theme-aware base, and a Fonts and Colors entry for each.
 public class ClassificationExportsTests
 {
-    public static TheoryData<string, string> ClassificationBases => new()
+    public static TheoryData<string, string[]> ClassificationBases => new()
     {
-        { DamlClassificationNames.Keyword, "keyword" },
-        { DamlClassificationNames.Declaration, "keyword" },
-        { DamlClassificationNames.ContractKeyword, "keyword" },
-        { DamlClassificationNames.Type, "type" },
-        { DamlClassificationNames.Comment, "comment" },
-        { DamlClassificationNames.DocComment, "comment" },
-        { DamlClassificationNames.Pragma, "preprocessor keyword" },
-        { DamlClassificationNames.StringLiteral, "string" },
-        { DamlClassificationNames.Number, "number" },
-        { DamlClassificationNames.Operator, "operator" },
-        { DamlClassificationNames.Identifier, "identifier" },
+        { DamlClassificationNames.Keyword, ["keyword"] },
+        { DamlClassificationNames.Declaration, ["keyword"] },
+        { DamlClassificationNames.ContractKeyword, ["keyword"] },
+        { DamlClassificationNames.Type, ["type"] },
+        { DamlClassificationNames.Comment, ["comment"] },
+        { DamlClassificationNames.DocComment, ["comment"] },
+        { DamlClassificationNames.Pragma, ["preprocessor keyword"] },
+        { DamlClassificationNames.StringLiteral, ["string"] },
+        { DamlClassificationNames.Number, ["number"] },
+        { DamlClassificationNames.Operator, ["operator"] },
+        { DamlClassificationNames.Identifier, ["identifier"] },
+        // The C# tooling's classifications have the themes' colours; the second base is for when it is absent.
+        { DamlClassificationNames.Function, ["method name", "identifier"] },
+        { DamlClassificationNames.Parameter, ["parameter name", "identifier"] },
+        { DamlClassificationNames.Field, ["field name", "identifier"] },
+        { DamlClassificationNames.Constructor, ["type"] },
+        { DamlClassificationNames.Module, ["type"] },
     };
 
     [Fact, Trait("Category", "Editor")]
@@ -104,12 +110,12 @@ public class ClassificationExportsTests
 
     [Theory, Trait("Category", "Editor")]
     [MemberData(nameof(ClassificationBases))]
-    public async Task Each_daml_classification_derives_from_a_predefined_one(string name, string baseType)
+    public async Task Each_daml_classification_derives_from_one_the_themes_colour(string name, string[] baseTypes)
     {
         var exports = await MefParts.ExportsAsync(typeof(ClassificationTypeDefinition));
 
         var export = exports.Single(e => (string)e.Metadata["Name"]! == name);
-        ((IEnumerable<string>)export.Metadata["BaseDefinition"]!).ShouldBe([baseType]);
+        ((IEnumerable<string>)export.Metadata["BaseDefinition"]!).ShouldBe(baseTypes, ignoreOrder: true);
     }
 
     [Fact, Trait("Category", "Editor")]

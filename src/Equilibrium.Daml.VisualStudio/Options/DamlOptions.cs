@@ -19,6 +19,7 @@ public sealed class DamlOptions : BaseOptionModel<DamlOptions>, IDamlGeneralOpti
     private const string Tools = "Tools";
     private const string Server = "Language server";
     private const string Bindings = "C# bindings";
+    private const string Editor = "Editor";
 
     /// <inheritdoc />
     [Category(Tools)]
@@ -76,6 +77,13 @@ public sealed class DamlOptions : BaseOptionModel<DamlOptions>, IDamlGeneralOpti
     [DefaultValue(false)]
     public bool LiveBindingSync { get; set; }
 
+    /// <inheritdoc />
+    [Category(Editor)]
+    [DisplayName("Syntax engine (preview)")]
+    [Description("Lexer: colors from the extension's own lexer. TreeSitter: also tells functions, constructors, fields, parameters and modules apart, from a syntax tree that the native tree-sitter parser keeps in the background. Open files follow at once.")]
+    [DefaultValue(SyntaxEngine.Lexer)]
+    public SyntaxEngine SyntaxEngine { get; set; } = SyntaxEngine.Lexer;
+
     /// <summary>The stored settings, loaded without blocking.</summary>
     public static async Task<DamlSettings> GetSettingsAsync() => (await GetLiveInstanceAsync()).ToSettings();
 
@@ -90,6 +98,7 @@ public sealed class DamlOptions : BaseOptionModel<DamlOptions>, IDamlGeneralOpti
         AutorunAllTests = AutorunAllTests,
         KeepAliveEnabled = KeepAliveEnabled,
         LiveBindingSync = LiveBindingSync,
+        SyntaxEngine = SyntaxEngine,
     };
 }
 
@@ -122,6 +131,9 @@ public interface IDamlGeneralOptions
 
     /// <summary>Whether saving a Daml file regenerates the C# of the projects that use it.</summary>
     bool LiveBindingSync { get; set; }
+
+    /// <summary>What the editor features work from.</summary>
+    SyntaxEngine SyntaxEngine { get; set; }
 }
 
 /// <summary>Holds the dialog pages; VS creates them through COM.</summary>

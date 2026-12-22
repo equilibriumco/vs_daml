@@ -92,6 +92,7 @@ public sealed class DiagnosticReportTests : IDisposable
         report.ShouldContain("LogLevel: Debug");
         report.ShouldContain("UseMultiIde: True");
         report.ShouldContain("LiveBindingSync: False");
+        report.ShouldContain("SyntaxEngine: Lexer");
         report.ShouldNotContain("jdoe");
     }
 

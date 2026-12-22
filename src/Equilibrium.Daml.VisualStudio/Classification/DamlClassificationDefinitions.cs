@@ -69,6 +69,37 @@ internal static class DamlClassificationDefinitions
     [Name(DamlClassificationNames.Identifier)]
     [BaseDefinition(PredefinedClassificationTypeNames.Identifier)]
     internal static ClassificationTypeDefinition? Identifier;
+
+    // The five from the syntax tree. The first base of three of them is a classification of the C#
+    // tooling, whose colour the themes set; without that tooling it exists by this name alone, has
+    // no colour, and the second base gives the one the lexer's classification has.
+    [Export]
+    [Name(DamlClassificationNames.Function)]
+    [BaseDefinition("method name")]
+    [BaseDefinition(PredefinedClassificationTypeNames.Identifier)]
+    internal static ClassificationTypeDefinition? Function;
+
+    [Export]
+    [Name(DamlClassificationNames.Parameter)]
+    [BaseDefinition("parameter name")]
+    [BaseDefinition(PredefinedClassificationTypeNames.Identifier)]
+    internal static ClassificationTypeDefinition? Parameter;
+
+    [Export]
+    [Name(DamlClassificationNames.Field)]
+    [BaseDefinition("field name")]
+    [BaseDefinition(PredefinedClassificationTypeNames.Identifier)]
+    internal static ClassificationTypeDefinition? Field;
+
+    [Export]
+    [Name(DamlClassificationNames.Constructor)]
+    [BaseDefinition(PredefinedClassificationTypeNames.Type)]
+    internal static ClassificationTypeDefinition? Constructor;
+
+    [Export]
+    [Name(DamlClassificationNames.Module)]
+    [BaseDefinition(PredefinedClassificationTypeNames.Type)]
+    internal static ClassificationTypeDefinition? Module;
 }
 
 // The entries under Tools > Options > Fonts and Colors. No colours are set here: each one shows
@@ -182,4 +213,54 @@ internal sealed class DamlOperatorFormat : ClassificationFormatDefinition
 internal sealed class DamlIdentifierFormat : ClassificationFormatDefinition
 {
     public DamlIdentifierFormat() => DisplayName = "Daml - Identifier";
+}
+
+[Export(typeof(EditorFormatDefinition))]
+[ClassificationType(ClassificationTypeNames = DamlClassificationNames.Function)]
+[Name(DamlClassificationNames.Function)]
+[UserVisible(true)]
+[Order(Before = Priority.Default)]
+internal sealed class DamlFunctionFormat : ClassificationFormatDefinition
+{
+    public DamlFunctionFormat() => DisplayName = "Daml - Function";
+}
+
+[Export(typeof(EditorFormatDefinition))]
+[ClassificationType(ClassificationTypeNames = DamlClassificationNames.Parameter)]
+[Name(DamlClassificationNames.Parameter)]
+[UserVisible(true)]
+[Order(Before = Priority.Default)]
+internal sealed class DamlParameterFormat : ClassificationFormatDefinition
+{
+    public DamlParameterFormat() => DisplayName = "Daml - Parameter";
+}
+
+[Export(typeof(EditorFormatDefinition))]
+[ClassificationType(ClassificationTypeNames = DamlClassificationNames.Field)]
+[Name(DamlClassificationNames.Field)]
+[UserVisible(true)]
+[Order(Before = Priority.Default)]
+internal sealed class DamlFieldFormat : ClassificationFormatDefinition
+{
+    public DamlFieldFormat() => DisplayName = "Daml - Field";
+}
+
+[Export(typeof(EditorFormatDefinition))]
+[ClassificationType(ClassificationTypeNames = DamlClassificationNames.Constructor)]
+[Name(DamlClassificationNames.Constructor)]
+[UserVisible(true)]
+[Order(Before = Priority.Default)]
+internal sealed class DamlConstructorFormat : ClassificationFormatDefinition
+{
+    public DamlConstructorFormat() => DisplayName = "Daml - Constructor";
+}
+
+[Export(typeof(EditorFormatDefinition))]
+[ClassificationType(ClassificationTypeNames = DamlClassificationNames.Module)]
+[Name(DamlClassificationNames.Module)]
+[UserVisible(true)]
+[Order(Before = Priority.Default)]
+internal sealed class DamlModuleFormat : ClassificationFormatDefinition
+{
+    public DamlModuleFormat() => DisplayName = "Daml - Module";
 }

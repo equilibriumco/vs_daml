@@ -38,6 +38,9 @@ public sealed record DamlSettings
     /// </summary>
     public bool LiveBindingSync { get; init; }
 
+    /// <summary>What the editor features work from.</summary>
+    public SyntaxEngine SyntaxEngine { get; init; } = SyntaxEngine.Lexer;
+
     /// <summary>The kind of server the settings ask for.</summary>
     public ServerMode ServerMode => UseMultiIde ? ServerMode.MultiIde : ServerMode.Ide;
 

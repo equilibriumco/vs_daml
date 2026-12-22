@@ -37,6 +37,7 @@ public class OptionsTests
             AutorunAllTests = true,
             KeepAliveEnabled = false,
             LiveBindingSync = true,
+            SyntaxEngine = SyntaxEngine.TreeSitter,
         };
 
         options.ToSettings().ShouldBe(new DamlSettings
@@ -49,8 +50,9 @@ public class OptionsTests
             AutorunAllTests = true,
             KeepAliveEnabled = false,
             LiveBindingSync = true,
+            SyntaxEngine = SyntaxEngine.TreeSitter,
         });
-        PageProperties().Length.ShouldBe(8, "a new setting has to be added to ToSettings too");
+        PageProperties().Length.ShouldBe(9, "a new setting has to be added to ToSettings too");
     }
 
     // Settings live in Visual Studio's settings store under the class's full name, one value per
@@ -69,6 +71,7 @@ public class OptionsTests
             "KeepAliveEnabled:Boolean",
             "LiveBindingSync:Boolean",
             "LogLevel:ServerLogLevel",
+            "SyntaxEngine:SyntaxEngine",
             "UseMultiIde:Boolean",
         ]);
     }
@@ -160,6 +163,27 @@ public class OptionsTests
 
         seen.Select(e => e.RestartRequired).ShouldBe([true, false]);
     }
+
+    [Fact, Trait("Category", "Editor")]
+    public void The_syntax_engine_is_the_lexer_until_another_is_saved_and_only_a_change_is_told()
+    {
+        Action<DamlOptions>? save = null;
+        var setting = new SyntaxEngineSetting(handler => save = handler);
+        var changes = new List<SyntaxEngine>();
+        setting.Changed += (_, _) => changes.Add(setting.Current);
+        setting.Current.ShouldBe(SyntaxEngine.Lexer);
+
+        save!(new DamlOptions { LogLevel = ServerLogLevel.Debug });
+        save(new DamlOptions { SyntaxEngine = SyntaxEngine.TreeSitter });
+        save(new DamlOptions { SyntaxEngine = SyntaxEngine.TreeSitter, AutorunAllTests = true });
+        save(new DamlOptions());
+
+        changes.ShouldBe([SyntaxEngine.TreeSitter, SyntaxEngine.Lexer]);
+    }
+
+    [Fact, Trait("Category", "Editor")]
+    public void Choosing_a_syntax_engine_needs_no_server_restart() =>
+        DamlSettings.ChangesNeedingRestart(new DamlSettings(), new DamlSettings { SyntaxEngine = SyntaxEngine.TreeSitter }).ShouldBeEmpty();
 
     [Fact, Trait("Category", "Editor")]
     public void Dispose_stops_listening()

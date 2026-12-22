@@ -106,6 +106,7 @@ public static class DiagnosticReport
         Setting(report, nameof(DamlSettings.AutorunAllTests), settings.AutorunAllTests);
         Setting(report, nameof(DamlSettings.KeepAliveEnabled), settings.KeepAliveEnabled);
         Setting(report, nameof(DamlSettings.LiveBindingSync), settings.LiveBindingSync);
+        Setting(report, nameof(DamlSettings.SyntaxEngine), settings.SyntaxEngine);
         report.Append("\r\n");
 
         static void Setting(StringBuilder report, string name, object? value)

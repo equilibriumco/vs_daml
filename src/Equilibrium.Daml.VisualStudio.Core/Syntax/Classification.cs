@@ -38,6 +38,21 @@ public static class DamlClassificationNames
 
     /// <summary>Lower-case names: variables, functions, fields.</summary>
     public const string Identifier = "daml.identifier";
+
+    /// <summary>Functions where they are declared and called, choices and methods; from the syntax tree only.</summary>
+    public const string Function = "daml.function";
+
+    /// <summary>Data constructors; from the syntax tree only.</summary>
+    public const string Constructor = "daml.constructor";
+
+    /// <summary>Fields of records, templates and choices; from the syntax tree only.</summary>
+    public const string Field = "daml.field";
+
+    /// <summary>Parameters where a function names them; from the syntax tree only.</summary>
+    public const string Parameter = "daml.parameter";
+
+    /// <summary>Modules, in imports and before a name; from the syntax tree only.</summary>
+    public const string Module = "daml.module";
 }
 
 /// <summary>A coloured piece of one line.</summary>

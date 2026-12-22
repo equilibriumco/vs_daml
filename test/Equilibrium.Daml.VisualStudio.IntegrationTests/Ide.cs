@@ -774,7 +774,7 @@ internal static class Ide
 
     /// <summary>
     /// Sets an option of Tools > Options > EQ Daml Tools > General; <paramref name="name"/> is the
-    /// option's property. Returns the value it had, to put back afterwards.
+    /// option's property, and a choice is given by its name. Returns the value it had, to put back afterwards.
     /// </summary>
     // The one place the tests reach into the extension, by reflection: a value set through
     // DTE.Properties only changes the page's object in memory and is never seen by the product,
@@ -790,7 +790,7 @@ internal static class Ide
         var live = liveTask.GetType().GetProperty("Result")!.GetValue(liveTask)!;
         var property = options.GetProperty(name) ?? throw new ArgumentException($"DamlOptions has no option {name}.", nameof(name));
         var before = property.GetValue(live);
-        property.SetValue(live, value);
+        property.SetValue(live, property.PropertyType.IsEnum && value is string choice ? Enum.Parse(property.PropertyType, choice) : value);
         await (Task)options.GetMethod("SaveAsync", BindingFlags.Instance | BindingFlags.Public | BindingFlags.FlattenHierarchy)!.Invoke(live, null)!;
         return before;
     }

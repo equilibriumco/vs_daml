@@ -14,8 +14,8 @@ namespace Equilibrium.Daml.VisualStudio.Editing;
 /// </summary>
 internal sealed class DamlSyntaxTrees : IDisposable
 {
-    // Loaded by the first parse, on its background thread, and kept until Visual Studio closes.
-    private static readonly Lazy<DamlGrammar> Grammar = new(() =>
+    /// <summary>The grammar, loaded by the first parse, on its background thread, and kept until Visual Studio closes.</summary>
+    public static Lazy<DamlGrammar> Grammar { get; } = new(() =>
         DamlGrammar.Load(Path.Combine(Path.GetDirectoryName(typeof(DamlSyntaxTrees).Assembly.Location)!, "native", "x64", "daml_ts.dll")));
 
     private readonly object _gate = new();

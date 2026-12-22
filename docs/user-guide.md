@@ -43,7 +43,8 @@ with Daml projects, then open a `.daml` file. The status bar shows *EQ Daml: sta
 - **Language server** (`damlc`): errors and warnings as you type, hover, completion, Go To Definition
   and Peek, including other packages of a `multi-package.yaml` workspace and library sources. Library
   sources open as read-only copies from `%LOCALAPPDATA%\EquilibriumDamlTools\library`.
-- **Colors** come from the extension's own lexer. Entries are under Tools > Options > Environment >
+- **Colors** come from the extension's own lexer. With the *TreeSitter* syntax engine (preview, off by
+  default) functions, constructors, fields, parameters and modules get colors of their own. Entries are under Tools > Options > Environment >
   Fonts and Colors, named `Daml - …`, and follow the light, dark, blue and high-contrast themes.
 - **Folding**: templates, interfaces, choices, data types, classes, instances, top-level functions,
   imports, `where`/`let`/`case` blocks, `do`/`with` blocks of three lines or more, multi-line comments.
@@ -201,6 +202,7 @@ Tools > Options > EQ Daml Tools > General.
 | Run all scripts on open | off | Passes `--studio-auto-run-all-scripts=yes`. |
 | Restart an unresponsive server | on | Restarts the server if it does not answer within two minutes. |
 | Update C# bindings in the background (preview) | off | Regenerates C# about two seconds after a Daml file is saved, so IntelliSense sees new types before the next build. |
+| Syntax engine (preview) | Lexer | *TreeSitter* refines colors with a syntax tree kept in the background by a native parser, which runs inside Visual Studio: a crash in it would close Visual Studio. *Lexer* never loads it. |
 
 Changes to the first six settings apply after a server restart; a bar offers **Restart now**.
 
