@@ -122,6 +122,21 @@ public class ManifestReaderTests
         result.Diagnostics.ShouldHaveSingleItem().Severity.ShouldBe(ManifestSeverity.Error);
     }
 
+    // A key that contains itself. YamlDotNet before 18.1.2 hashes it without end, and the stack
+    // overflow takes the whole process down: here the test run, in the field Visual Studio.
+    [Theory, Trait("Category", "Unit")]
+    [InlineData("name: app\n? &a [*a]\n: x\n")]
+    [InlineData("name: app\n? &a {k: *a}\n: x\n")]
+    [InlineData("name: app\n? &a {*a : k}\n: x\n")]
+    public void A_manifest_with_a_key_inside_itself_does_not_bring_the_process_down(string yaml)
+    {
+        _files.AddFile(@"C:\work\app\daml.yaml", yaml);
+
+        var result = _reader.ReadPackage(@"C:\work\app\daml.yaml");
+
+        result.Value.ShouldNotBeNull().Name.ShouldBe("app");
+    }
+
     [Fact, Trait("Category", "Unit")]
     public void A_field_of_the_wrong_shape_is_an_error_at_its_position_and_the_rest_still_reads()
     {

@@ -62,7 +62,7 @@
   <!-- Libraries we ship. Anything loaded into devenv needs a binding redirect
        registration when it lands in the VSIX. -->
   <ItemGroup>
-    <PackageVersion Include="YamlDotNet" Version="18.1.1" />
+    <PackageVersion Include="YamlDotNet" Version="18.1.2" />
     <!-- 8.0.1 keeps Microsoft.Bcl.AsyncInterfaces at 8.0.0, below the VS baseline (9.0.0). -->
     <PackageVersion Include="Microsoft.Bcl.TimeProvider" Version="8.0.1" />
   </ItemGroup>
