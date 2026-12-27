@@ -17,6 +17,11 @@
     <EmbeddedResource Include="$(GrammarFolder)tree-sitter.json" LogicalName="tree-sitter.json" Link="Queries\tree-sitter.json" />
   </ItemGroup>
 
+  <!-- Written for this extension; the published grammar doesn't have it. -->
+  <ItemGroup>
+    <EmbeddedResource Include="Queries\symbols.scm" LogicalName="symbols.scm" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\Equilibrium.Daml.VisualStudio.Core\Equilibrium.Daml.VisualStudio.Core.csproj" />
   </ItemGroup>

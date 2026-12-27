@@ -7,7 +7,7 @@ using Equilibrium.Daml.VisualStudio.Core.Syntax.Tree;
 
 namespace Equilibrium.Daml.VisualStudio.TreeSitter;
 
-/// <summary>The grammar's queries this assembly carries.</summary>
+/// <summary>The queries this assembly carries: the grammar's own, and one for the symbols of a file.</summary>
 public enum DamlQueryKind
 {
     /// <summary>What to colour, and as what.</summary>
@@ -21,6 +21,9 @@ public enum DamlQueryKind
 
     /// <summary>Declarations and references with names.</summary>
     Tags,
+
+    /// <summary>All that a file declares, for <see cref="DamlSymbols"/>.</summary>
+    Symbols,
 }
 
 /// <summary>A query that can't be used: a mistake in it, or a predicate this code doesn't know.</summary>
@@ -148,6 +151,7 @@ public sealed unsafe class DamlQuery : IDisposable
         DamlQueryKind.Folds => "folds.scm",
         DamlQueryKind.Indents => "indents.scm",
         DamlQueryKind.Tags => "tags.scm",
+        DamlQueryKind.Symbols => "symbols.scm",
         _ => throw new ArgumentOutOfRangeException(nameof(kind)),
     };
 
