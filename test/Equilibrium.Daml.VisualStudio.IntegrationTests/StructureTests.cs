@@ -44,4 +44,32 @@ public class StructureTests
             Ide.CloseAllDocuments();
         }
     }
+
+    [IdeFact(MinVersion = VisualStudioVersion.VS18, MaxVersion = VisualStudioVersion.VS18), Trait("Category", "Integration")]
+    public async Task The_tree_sitter_engine_folds_runs_of_comments_too_and_the_lexer_does_not()
+    {
+        await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+        var view = Ide.OpenFile(Path.Combine(Ide.CopySample("single-package"), "daml", "Main.daml"));
+        var outlining = Ide.ComponentModel().GetService<IOutliningManagerService>().GetOutliningManager(view);
+        var before = await Ide.SetDamlOptionAsync("SyntaxEngine", "TreeSitter");
+        try
+        {
+            var buffer = view.TextBuffer;
+            buffer.Insert(buffer.CurrentSnapshot.Length, "\n-- a note\n-- of three\n-- lines\nlast : Int\nlast = 1\n");
+            bool Folds(string line) => outlining.GetAllRegions(new SnapshotSpan(buffer.CurrentSnapshot, 0, buffer.CurrentSnapshot.Length))
+                .Any(r => r.Extent.GetStartPoint(buffer.CurrentSnapshot).GetContainingLine().GetText().StartsWith(line, StringComparison.Ordinal));
+
+            Assert.True(await Ide.UntilAsync(() => Task.FromResult(Folds("-- a note") && Folds("template Asset")), TimeSpan.FromSeconds(30)));
+
+            await Ide.SetDamlOptionAsync("SyntaxEngine", "Lexer");
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+            Assert.True(await Ide.UntilAsync(() => Task.FromResult(!Folds("-- a note") && Folds("template Asset")), TimeSpan.FromSeconds(30)));
+        }
+        finally
+        {
+            await Ide.SetDamlOptionAsync("SyntaxEngine", before!);
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+            Ide.CloseAllDocuments();
+        }
+    }
 }

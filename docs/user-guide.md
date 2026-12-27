@@ -44,7 +44,8 @@ with Daml projects, then open a `.daml` file. The status bar shows *EQ Daml: sta
   and Peek, including other packages of a `multi-package.yaml` workspace and library sources. Library
   sources open as read-only copies from `%LOCALAPPDATA%\EquilibriumDamlTools\library`.
 - **Colors** come from the extension's own lexer. With the *TreeSitter* syntax engine (preview, off by
-  default) functions, constructors, fields, parameters and modules get colors of their own. Entries are under Tools > Options > Environment >
+  default) functions, constructors, fields, parameters and modules get colors of their own.
+  The same engine also folds runs of `--` comments and local functions of three lines or more. Entries are under Tools > Options > Environment >
   Fonts and Colors, named `Daml - …`, and follow the light, dark, blue and high-contrast themes.
 - **Folding**: templates, interfaces, choices, data types, classes, instances, top-level functions,
   imports, `where`/`let`/`case` blocks, `do`/`with` blocks of three lines or more, multi-line comments.

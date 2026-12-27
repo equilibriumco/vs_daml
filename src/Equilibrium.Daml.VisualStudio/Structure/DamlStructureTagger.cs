@@ -5,8 +5,10 @@ using System.Linq;
 using System.Threading;
 using Equilibrium.Daml.VisualStudio.Core.Concurrency;
 using Equilibrium.Daml.VisualStudio.Core.Logging;
+using Equilibrium.Daml.VisualStudio.Core.Options;
 using Equilibrium.Daml.VisualStudio.Core.Syntax;
 using Equilibrium.Daml.VisualStudio.Editing;
+using Equilibrium.Daml.VisualStudio.Options;
 using Microsoft.VisualStudio.Shell;
 using Microsoft.VisualStudio.Text;
 using Microsoft.VisualStudio.Text.Adornments;
@@ -28,10 +30,12 @@ internal sealed class DamlStructureTaggerProvider : ITaggerProvider
 {
     private readonly IDamlLogger _logger;
     private readonly JoinableTaskContext _joinableTaskContext;
+    private readonly SyntaxEngineSetting _engine;
 
     [ImportingConstructor]
-    public DamlStructureTaggerProvider(IDamlLogger logger, JoinableTaskContext joinableTaskContext)
+    public DamlStructureTaggerProvider(IDamlLogger logger, JoinableTaskContext joinableTaskContext, SyntaxEngineSetting engine)
     {
+        _engine = engine;
         _logger = logger;
         _joinableTaskContext = joinableTaskContext;
     }
@@ -39,14 +43,14 @@ internal sealed class DamlStructureTaggerProvider : ITaggerProvider
     public ITagger<T>? CreateTagger<T>(ITextBuffer buffer)
         where T : ITag =>
         typeof(T).IsAssignableFrom(typeof(IStructureTag))
-            ? new DamlStructureTagger(DamlStructureRegions.For(buffer, _logger, _joinableTaskContext.Factory)) as ITagger<T>
+            ? new DamlStructureTagger(DamlStructureRegions.For(buffer, _logger, _joinableTaskContext.Factory, _engine)) as ITagger<T>
             : null;
 }
 
 /// <summary>
 /// The foldable regions of one buffer, worked out again on a thread-pool thread once the buffer
 /// has been quiet for a moment. Shared by every tagger of the buffer; the last tagger to go
-/// stops the timer.
+/// stops the timer. With the tree-sitter engine the syntax tree of the same text improves them.
 /// </summary>
 internal sealed class DamlStructureRegions : IDisposable
 {
@@ -59,24 +63,30 @@ internal sealed class DamlStructureRegions : IDisposable
     private readonly LatestResult<Regions> _results = new();
     private readonly object _timerGate = new();
     private readonly object _workGate = new();
+    private readonly SyntaxEngineSetting _engine;
+    // Guarded by _workGate.
+    private DamlTreeFolds? _folds;
     private int _users;
+    private int _outdated;
     private int _stopped;
 
-    private DamlStructureRegions(ITextBuffer buffer, IDamlLogger logger, JoinableTaskFactory joinableTaskFactory)
+    private DamlStructureRegions(ITextBuffer buffer, IDamlLogger logger, JoinableTaskFactory joinableTaskFactory, SyntaxEngineSetting engine)
     {
+        _engine = engine;
         _buffer = buffer;
         _logger = logger;
         _joinableTaskFactory = joinableTaskFactory;
         _timer = new Timer(_ => Update(), null, TimeSpan.Zero, Timeout.InfiniteTimeSpan);
         buffer.Changed += OnBufferChanged;
+        engine.Changed += OnEngineChanged;
     }
 
     /// <summary>The regions kept for <paramref name="buffer"/>, created on first use.</summary>
-    public static DamlStructureRegions For(ITextBuffer buffer, IDamlLogger logger, JoinableTaskFactory joinableTaskFactory)
+    public static DamlStructureRegions For(ITextBuffer buffer, IDamlLogger logger, JoinableTaskFactory joinableTaskFactory, SyntaxEngineSetting engine)
     {
         while (true)
         {
-            var regions = buffer.Properties.GetOrCreateSingletonProperty(() => new DamlStructureRegions(buffer, logger, joinableTaskFactory));
+            var regions = buffer.Properties.GetOrCreateSingletonProperty(() => new DamlStructureRegions(buffer, logger, joinableTaskFactory, engine));
             lock (regions._timerGate)
             {
                 if (Volatile.Read(ref regions._stopped) == 0)
@@ -109,9 +119,48 @@ internal sealed class DamlStructureRegions : IDisposable
         {
             if (Interlocked.Exchange(ref _stopped, 1) != 0) { return; }
             _buffer.Changed -= OnBufferChanged;
+            _engine.Changed -= OnEngineChanged;
             _results.Dispose();
             _timer.Dispose();
             _buffer.Properties.RemoveProperty(typeof(DamlStructureRegions));
+        }
+        // A pass may be under way, and this may be the UI thread: the tree is let go of when that is done.
+        ThreadPool.QueueUserWorkItem(_ =>
+        {
+            lock (_workGate)
+            {
+                FollowEngine();
+            }
+        });
+    }
+
+    private void OnEngineChanged(object? sender, EventArgs e) => Again();
+
+    // The same text is worth another pass: the engine changed, or there is another tree.
+    private void Again()
+    {
+        lock (_timerGate)
+        {
+            if (Volatile.Read(ref _stopped) == 0)
+            {
+                Volatile.Write(ref _outdated, 1);
+                _timer.Change(Quiet, Timeout.InfiniteTimeSpan);
+            }
+        }
+    }
+
+    // Under _workGate.
+    private void FollowEngine()
+    {
+        var wanted = Volatile.Read(ref _stopped) == 0 && _engine.Current == SyntaxEngine.TreeSitter;
+        if (wanted)
+        {
+            _folds ??= new DamlTreeFolds(_buffer, _logger, Again);
+        }
+        else
+        {
+            _folds?.Dispose();
+            _folds = null;
         }
     }
 
@@ -145,9 +194,13 @@ internal sealed class DamlStructureRegions : IDisposable
         {
             var generation = _results.Generation;
             var snapshot = _buffer.CurrentSnapshot;
-            if (_results.Current?.Snapshot == snapshot) { return; }
+            var outdated = Interlocked.Exchange(ref _outdated, 0) == 1;
+            if (_results.Current?.Snapshot == snapshot && !outdated) { return; }
+            FollowEngine();
             var tokens = DamlTokenCache.For(_buffer).Get(snapshot);
-            var specs = StructureRules.FromBlocks(LayoutAnalyzer.Analyze(tokens), tokens.Select(l => l.Text).ToList());
+            var lines = tokens.Select(l => l.Text).ToList();
+            var specs = StructureRules.FromBlocks(LayoutAnalyzer.Analyze(tokens), lines);
+            specs = _folds?.Refine(specs, snapshot, lines) ?? specs;
             var spans = specs.Select(spec => (spec, Whole(spec, snapshot))).ToList();
             var result = new Regions(snapshot, spans);
             if (!_results.TryPublish(generation, result)) { return; }
