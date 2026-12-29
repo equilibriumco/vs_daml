@@ -27,6 +27,9 @@ internal sealed class DamlOpenViews : IWpfTextViewCreationListener
 
     public IWpfTextView? Current => _views.LastOrDefault();
 
+    /// <summary>All of them.</summary>
+    public IReadOnlyList<IWpfTextView> All => _views;
+
     public void TextViewCreated(IWpfTextView textView)
     {
         textView.GotAggregateFocus += OnFocus;

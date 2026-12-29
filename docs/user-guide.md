@@ -53,6 +53,9 @@ with Daml projects, then open a `.daml` file. The status bar shows *EQ Daml: sta
   their choices and fields, interfaces, types, classes, instances and functions of the current file.
   The row of the caret is selected, double-click or Enter goes to a declaration, and the search box
   filters by name. While code is broken the window keeps the last complete structure.
+- **Search** (Ctrl+, and Ctrl+T; needs the *TreeSitter* syntax engine): templates, choices, types, fields and
+  functions of all Daml files in the solution or folder, with unsaved changes. Folders named `bin`, `obj` or
+  `node_modules`, and those starting with a dot, are left out.
 - **Smart indent** after `where`, `with`, `do`, `of`, `let`, `=`, `->`, `then`, `else`, `$` and open
   brackets. Requires indenting mode *Smart* (Tools > Options > Text Editor > Tabs).
 - **Snippets** at the start of a line: `template`, `interface`, `script`, `module` at the top level;

@@ -14,6 +14,7 @@ namespace Equilibrium.Daml.VisualStudio.Options;
 [Export]
 internal sealed class SyntaxEngineSetting
 {
+    private readonly Task _read = Task.CompletedTask;
     private int _current = (int)SyntaxEngine.Lexer;
 
     [ImportingConstructor]
@@ -21,7 +22,8 @@ internal sealed class SyntaxEngineSetting
         : this(handler => DamlOptions.Saved += handler)
     {
         // Off the UI thread, which is where an editor asks for this first.
-        Task.Run(async () => Set((await DamlOptions.GetSettingsAsync()).SyntaxEngine)).FileAndForget("daml/options/syntaxEngine");
+        _read = Task.Run(async () => Set((await DamlOptions.GetSettingsAsync()).SyntaxEngine));
+        _read.FileAndForget("daml/options/syntaxEngine");
     }
 
     // Tests pass their own subscription so no VS settings store is needed.
@@ -31,6 +33,13 @@ internal sealed class SyntaxEngineSetting
     public event EventHandler? Changed;
 
     public SyntaxEngine Current => (SyntaxEngine)Volatile.Read(ref _current);
+
+    /// <summary>The engine once the stored value has been read, for code that can wait for it.</summary>
+    public async Task<SyntaxEngine> GetAsync()
+    {
+        await _read.ConfigureAwait(false);
+        return Current;
+    }
 
     private void OnSaved(DamlOptions options) => Set(options.SyntaxEngine);
 

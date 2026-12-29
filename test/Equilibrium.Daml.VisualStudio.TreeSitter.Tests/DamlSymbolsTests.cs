@@ -1,10 +1,13 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading;
+using System.Threading.Tasks;
 using Equilibrium.Daml.TestHelpers;
+using Equilibrium.Daml.VisualStudio.Core.Outline;
 using Equilibrium.Daml.VisualStudio.Core.Syntax.Tree;
 using Shouldly;
 using Xunit;
@@ -156,6 +159,44 @@ public class DamlSymbolsTests
             var text = File.ReadAllText(file);
             var declared = Regex.Matches(text, @"^(?:template(?! instance)| +(?:nonconsuming |preconsuming |postconsuming )?choice) +(\w+)", RegexOptions.Multiline).Cast<Match>().Select(m => m.Groups[1].Value);
             All(Symbols(text)).Where(s => s.Kind is DamlSymbolKind.Template or DamlSymbolKind.Choice).Select(s => s.Name).ShouldBe(declared, file);
+        }
+    }
+
+    // The first search in a large workspace reads everything; the next ones only look at dates.
+    [Fact, Trait("Category", "Unit")]
+    public async Task A_thousand_files_are_searched_in_seconds()
+    {
+        var root = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), Path.GetRandomFileName())).FullName;
+        try
+        {
+            var body = string.Concat(Enumerable.Range(0, 4).Select(i => Source.Substring(Source.IndexOf("data R", StringComparison.Ordinal)).Replace("template T", "template T" + i)));
+            for (var i = 0; i < 1000; i++)
+            {
+                var folder = Directory.CreateDirectory(Path.Combine(root, "package" + (i % 20))).FullName;
+                File.WriteAllText(Path.Combine(folder, $"M{i}.daml"), $"module M{i} where\n\n" + body);
+            }
+            var index = new DamlSymbolIndex((text, _) => Symbols(text));
+            var sources = new DamlSourceFiles(TimeProvider.System);
+            var templates = 0;
+            async Task<TimeSpan> SearchAsync()
+            {
+                templates = 0;
+                var clock = Stopwatch.StartNew();
+                await index.VisitAsync(sources.In([root], CancellationToken.None), (places, _) => templates += places.Count(p => p.Kind == DamlSymbolKind.Template), CancellationToken.None);
+                return clock.Elapsed;
+            }
+
+            var first = await SearchAsync();
+            templates.ShouldBe(4000);
+            var second = await SearchAsync();
+            templates.ShouldBe(4000);
+
+            first.ShouldBeLessThan(TimeSpan.FromSeconds(10));
+            second.ShouldBeLessThan(TimeSpan.FromSeconds(1));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
         }
     }
 

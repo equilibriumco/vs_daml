@@ -25,7 +25,9 @@ internal sealed record DamlOutline(IReadOnlyList<DamlSymbol> Symbols, ITextSnaps
 internal sealed class DamlOutlineReader : IDisposable
 {
     private static readonly TimeSpan Quiet = TimeSpan.FromMilliseconds(200);
-    private static readonly Lazy<DamlQuery> Query = new(() => new DamlQuery(DamlSyntaxTrees.Grammar.Value, DamlQueryKind.Symbols));
+
+    /// <summary>The query for symbols, compiled by its first user, on a background thread.</summary>
+    public static Lazy<DamlQuery> Query { get; } = new(() => new DamlQuery(DamlSyntaxTrees.Grammar.Value, DamlQueryKind.Symbols));
 
     private readonly object _gate = new();
     private readonly ITextBuffer _buffer;
