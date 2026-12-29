@@ -49,6 +49,10 @@ with Daml projects, then open a `.daml` file. The status bar shows *EQ Daml: sta
   Fonts and Colors, named `Daml - …`, and follow the light, dark, blue and high-contrast themes.
 - **Folding**: templates, interfaces, choices, data types, classes, instances, top-level functions,
   imports, `where`/`let`/`case` blocks, `do`/`with` blocks of three lines or more, multi-line comments.
+- **Daml Structure** (Extensions > EQ Daml Tools; needs the *TreeSitter* syntax engine): templates with
+  their choices and fields, interfaces, types, classes, instances and functions of the current file.
+  The row of the caret is selected, double-click or Enter goes to a declaration, and the search box
+  filters by name. While code is broken the window keeps the last complete structure.
 - **Smart indent** after `where`, `with`, `do`, `of`, `let`, `=`, `->`, `then`, `else`, `$` and open
   brackets. Requires indenting mode *Smart* (Tools > Options > Text Editor > Tabs).
 - **Snippets** at the start of a line: `template`, `interface`, `script`, `module` at the top level;
@@ -63,7 +67,8 @@ with Daml projects, then open a `.daml` file. The status bar shows *EQ Daml: sta
 - **Open Folder build**: right-click `daml.yaml` > Build, Test or Clean; `multi-package.yaml` >
   Build All or Clean All. Output goes to the *EQ Daml Tools: Build* pane, errors to the Error List.
 - **Extensions > EQ Daml Tools**: Restart Language Server, Show Language Server Log, Export Diagnostics,
-  Build Current Package, Test Current Package, Show Script Results at Caret, Open Daml Documentation.
+  Build Current Package, Test Current Package, Show Script Results at Caret, Daml Structure,
+  Open Daml Documentation.
 
 **Solutions.** The server covers all Daml projects of the solution, including ones outside its
 folder, and restarts when one is added or removed. Go To Definition across packages needs a

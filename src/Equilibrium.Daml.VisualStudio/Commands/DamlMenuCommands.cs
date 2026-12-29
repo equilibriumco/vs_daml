@@ -34,6 +34,7 @@ internal static class DamlMenuIds
     public const int GoToDamlDefinition = 0x0206;
 
     public const int ExportDiagnostics = 0x0207;
+    public const int ShowDamlStructure = 0x0208;
 
     public const string DocumentationUrl = "https://docs.digitalasset.com/";
 }
@@ -90,6 +91,14 @@ internal sealed class ShowLanguageServerLogCommand : BaseCommand<ShowLanguageSer
             await logger.ShowAsync(DamlLogCategory.LanguageServer);
         }
     }
+}
+
+/// <summary>Opens the Daml Structure window.</summary>
+[Command(DamlMenuIds.CommandSetString, DamlMenuIds.ShowDamlStructure)]
+internal sealed class ShowDamlStructureCommand : BaseCommand<ShowDamlStructureCommand>
+{
+    protected override Task ExecuteAsync(OleMenuCmdEventArgs e) =>
+        Package.ShowToolWindowAsync(typeof(Outline.DamlStructureToolWindow), 0, create: true, Package.DisposalToken);
 }
 
 /// <summary>Opens the Daml documentation in the browser.</summary>

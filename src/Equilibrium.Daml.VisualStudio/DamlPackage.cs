@@ -33,6 +33,8 @@ namespace Equilibrium.Daml.VisualStudio;
 [ProvideToolWindow(typeof(ScriptResults.ScriptResultsToolWindow), MultiInstances = true, Transient = true, Style = VsDockStyle.Tabbed, Window = OutputWindowGuid)]
 // The C# references of a Daml declaration, one window that each lens click fills again.
 [ProvideToolWindow(typeof(Bindings.CSharpReferencesToolWindow), Transient = true, Style = VsDockStyle.Tabbed, Window = OutputWindowGuid)]
+// The structure of the current Daml file, beside Solution Explorer.
+[ProvideToolWindow(typeof(Outline.DamlStructureToolWindow), Transient = true, Style = VsDockStyle.Tabbed, Window = SolutionExplorerGuid)]
 [ProvideOptionPage(typeof(Options.DamlOptionPages.General), "EQ Daml Tools", "General", 0, 0, true, SupportsProfiles = true)]
 [ProvideAutoLoad(PackageGuids.DamlActiveString, PackageAutoLoadFlags.BackgroundLoad)]
 [ProvideUIContextRule(
@@ -49,6 +51,7 @@ public sealed class DamlPackage : ToolkitPackage
 {
     // The Output window, which the results windows dock beside.
     private const string OutputWindowGuid = "34e76e81-ee4a-11d0-ae2e-00a0c90fffc3";
+    private const string SolutionExplorerGuid = "3ae79031-e1bc-11d0-8f78-00a0c9110057";
 
     /// <inheritdoc />
     protected override async Task InitializeAsync(CancellationToken cancellationToken, IProgress<ServiceProgressData> progress)

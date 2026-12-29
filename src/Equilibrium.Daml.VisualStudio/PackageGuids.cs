@@ -24,4 +24,7 @@ internal static class PackageGuids
 
     // The "EQ Daml: C# References" tool window; one instance, filled again by each lens click.
     public const string CSharpReferencesWindowString = "9171ec86-4323-4292-ba3a-bded468b24f5";
+
+    // The "Daml Structure" tool window.
+    public const string StructureWindowString = "1f89637f-baa3-4a22-8484-859d90cf72dc";
 }

@@ -28,6 +28,9 @@
       <Group guid="guidDamlCommandSet" id="DamlMenuBuildGroup" priority="0x0200">
         <Parent guid="guidDamlCommandSet" id="DamlMenu" />
       </Group>
+      <Group guid="guidDamlCommandSet" id="DamlMenuWindowGroup" priority="0x0280">
+        <Parent guid="guidDamlCommandSet" id="DamlMenu" />
+      </Group>
       <Group guid="guidDamlCommandSet" id="DamlMenuHelpGroup" priority="0x0300">
         <Parent guid="guidDamlCommandSet" id="DamlMenu" />
       </Group>
@@ -92,6 +95,13 @@
         </Strings>
       </Button>
 
+      <Button guid="guidDamlCommandSet" id="ShowDamlStructureCommand" priority="0x0100" type="Button">
+        <Parent guid="guidDamlCommandSet" id="DamlMenuWindowGroup" />
+        <Strings>
+          <ButtonText>Daml Structure</ButtonText>
+        </Strings>
+      </Button>
+
       <Button guid="guidDamlCommandSet" id="OpenDocumentationCommand" priority="0x0100" type="Button">
         <Parent guid="guidDamlCommandSet" id="DamlMenuHelpGroup" />
         <Strings>
@@ -118,6 +128,7 @@
       <IDSymbol name="DamlMenuServerGroup" value="0x2100" />
       <IDSymbol name="DamlMenuBuildGroup" value="0x2200" />
       <IDSymbol name="DamlMenuHelpGroup" value="0x2300" />
+      <IDSymbol name="DamlMenuWindowGroup" value="0x2400" />
       <IDSymbol name="RestartLanguageServerCommand" value="0x0200" />
       <IDSymbol name="ShowLanguageServerLogCommand" value="0x0201" />
       <IDSymbol name="BuildCurrentPackageCommand" value="0x0202" />
@@ -126,6 +137,7 @@
       <IDSymbol name="ShowScriptResultsAtCaretCommand" value="0x0205" />
       <IDSymbol name="GoToDamlDefinitionCommand" value="0x0206" />
       <IDSymbol name="ExportDiagnosticsCommand" value="0x0207" />
+      <IDSymbol name="ShowDamlStructureCommand" value="0x0208" />
     </GuidSymbol>
   </Symbols>
 
