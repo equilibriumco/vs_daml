@@ -47,6 +47,9 @@ with Daml projects, then open a `.daml` file. The status bar shows *EQ Daml: sta
   default) functions, constructors, fields, parameters and modules get colors of their own.
   The same engine also folds runs of `--` comments and local functions of three lines or more. Entries are under Tools > Options > Environment >
   Fonts and Colors, named `Daml - …`, and follow the light, dark, blue and high-contrast themes.
+- The *TreeSitter* engine leaves files over 2 MiB or 100,000 lines to the lexer, and goes back to the lexer for
+  the session after repeated errors, with the reason in the Output window. To try it again, set the option to
+  *Lexer* and back.
 - **Folding**: templates, interfaces, choices, data types, classes, instances, top-level functions,
   imports, `where`/`let`/`case` blocks, `do`/`with` blocks of three lines or more, multi-line comments.
 - **Daml Structure** (Extensions > EQ Daml Tools; needs the *TreeSitter* syntax engine): templates with

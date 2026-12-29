@@ -7,6 +7,7 @@ using System.Runtime.InteropServices;
 using Equilibrium.Daml.VisualStudio.Core.Options;
 using Equilibrium.Daml.VisualStudio.Core.Server;
 using Equilibrium.Daml.VisualStudio.Options;
+using Equilibrium.Daml.VisualStudio.TreeSitter;
 using Shouldly;
 using Xunit;
 
@@ -168,7 +169,7 @@ public class OptionsTests
     public void The_syntax_engine_is_the_lexer_until_another_is_saved_and_only_a_change_is_told()
     {
         Action<DamlOptions>? save = null;
-        var setting = new SyntaxEngineSetting(handler => save = handler);
+        var setting = new SyntaxEngineSetting(handler => save = handler, new SyntaxTreeHealth());
         var changes = new List<SyntaxEngine>();
         setting.Changed += (_, _) => changes.Add(setting.Current);
         setting.Current.ShouldBe(SyntaxEngine.Lexer);
@@ -179,6 +180,28 @@ public class OptionsTests
         save(new DamlOptions());
 
         changes.ShouldBe([SyntaxEngine.TreeSitter, SyntaxEngine.Lexer]);
+    }
+
+    [Fact, Trait("Category", "Editor")]
+    public void After_too_many_failures_the_lexer_works_until_the_option_is_set_to_it_and_back()
+    {
+        Action<DamlOptions>? save = null;
+        var health = new SyntaxTreeHealth();
+        var setting = new SyntaxEngineSetting(handler => save = handler, health);
+        save!(new DamlOptions { SyntaxEngine = SyntaxEngine.TreeSitter });
+        var changes = new List<SyntaxEngine>();
+        setting.Changed += (_, _) => changes.Add(setting.Current);
+        setting.IsSuspended.ShouldBeFalse();
+
+        health.GiveUp();
+        setting.IsSuspended.ShouldBeTrue();
+        save(new DamlOptions { SyntaxEngine = SyntaxEngine.TreeSitter, AutorunAllTests = true });
+        setting.Current.ShouldBe(SyntaxEngine.Lexer);
+
+        save(new DamlOptions());
+        save(new DamlOptions { SyntaxEngine = SyntaxEngine.TreeSitter });
+        setting.IsSuspended.ShouldBeFalse();
+        changes.ShouldBe([SyntaxEngine.Lexer, SyntaxEngine.Lexer, SyntaxEngine.TreeSitter]);
     }
 
     [Fact, Trait("Category", "Editor")]

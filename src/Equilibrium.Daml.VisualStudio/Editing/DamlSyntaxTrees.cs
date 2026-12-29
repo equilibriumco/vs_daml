@@ -18,6 +18,9 @@ internal sealed class DamlSyntaxTrees : IDisposable
     public static Lazy<DamlGrammar> Grammar { get; } = new(() =>
         DamlGrammar.Load(Path.Combine(Path.GetDirectoryName(typeof(DamlSyntaxTrees).Assembly.Location)!, "native", "x64", "daml_ts.dll")));
 
+    /// <summary>The failures of all documents, by which the engine is given up for the session.</summary>
+    public static SyntaxTreeHealth Health { get; } = new();
+
     private readonly object _gate = new();
     private readonly ITextBuffer _buffer;
     private readonly SyntaxTreeService _service;
@@ -31,7 +34,7 @@ internal sealed class DamlSyntaxTrees : IDisposable
         {
             // A change that comes in between waits, and is told from one the snapshot has by its version.
             buffer.Changed += OnBufferChanged;
-            _service = new SyntaxTreeService(Grammar, SnapshotText.Version(buffer.CurrentSnapshot), new SyntaxTreeLimits(), logger);
+            _service = new SyntaxTreeService(Grammar, SnapshotText.Version(buffer.CurrentSnapshot), new SyntaxTreeLimits(), logger, Health);
         }
         _service.Changed += (_, e) => Changed?.Invoke(this, e);
     }

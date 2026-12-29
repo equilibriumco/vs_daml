@@ -20,6 +20,9 @@ namespace Equilibrium.Daml.VisualStudio.TreeSitter;
 /// </remarks>
 public sealed class SyntaxTreeService : IDisposable
 {
+    // Texts that take too long one after another; a document that goes on like that is left alone.
+    private const int MaxTimeouts = 3;
+
     // Parsing is short work, but many documents may be opened at once.
     private static readonly TaskScheduler SharedSlots = new ConcurrentExclusiveSchedulerPair(TaskScheduler.Default, 2).ConcurrentScheduler;
 
@@ -31,6 +34,8 @@ public sealed class SyntaxTreeService : IDisposable
     private readonly CancellationTokenSource _stop = new();
     private readonly CancellationToken _stopping;
     private readonly TextHistory _history = new();
+    private readonly SyntaxTreeHealth _health;
+    private readonly SyntaxTreeMemory _memory;
 
     // Guarded by _gate.
     private TextVersion _target;
@@ -40,28 +45,34 @@ public sealed class SyntaxTreeService : IDisposable
     private bool _working;
     private bool _disposed;
     private bool _unusable;
+    // The tree went to make room, and nobody has asked for it since.
+    private bool _givenAway;
 
     // The worker's own, and there is one worker at a time.
     private DamlParser? _parser;
     private TextVersion? _attempted;
+    private int _timeouts;
 
     /// <summary>Starts with a version of the document, which is parsed at once.</summary>
     /// <param name="grammar">The grammar, loaded on the background thread that parses first; when it can't be, there are no trees.</param>
     /// <param name="initial">The version of the document now.</param>
     /// <param name="limits">What the document may cost.</param>
     /// <param name="logger">Where failures are written.</param>
-    public SyntaxTreeService(Lazy<DamlGrammar> grammar, TextVersion initial, SyntaxTreeLimits limits, IDamlLogger logger)
-        : this(grammar, initial, limits, logger, SharedSlots)
+    /// <param name="health">Where failures are counted, for all documents together.</param>
+    public SyntaxTreeService(Lazy<DamlGrammar> grammar, TextVersion initial, SyntaxTreeLimits limits, IDamlLogger logger, SyntaxTreeHealth health)
+        : this(grammar, initial, limits, logger, health, SharedSlots, SyntaxTreeMemory.Shared)
     {
     }
 
-    internal SyntaxTreeService(Lazy<DamlGrammar> grammar, TextVersion initial, SyntaxTreeLimits limits, IDamlLogger logger, TaskScheduler slots)
+    internal SyntaxTreeService(Lazy<DamlGrammar> grammar, TextVersion initial, SyntaxTreeLimits limits, IDamlLogger logger, SyntaxTreeHealth health, TaskScheduler slots, SyntaxTreeMemory memory)
     {
         _grammar = grammar ?? throw new ArgumentNullException(nameof(grammar));
         _target = initial ?? throw new ArgumentNullException(nameof(initial));
         _limits = limits ?? throw new ArgumentNullException(nameof(limits));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+        _health = health ?? throw new ArgumentNullException(nameof(health));
         _slots = slots;
+        _memory = memory;
         _stopping = _stop.Token;
         lock (_gate)
         {
@@ -103,8 +114,15 @@ public sealed class SyntaxTreeService : IDisposable
     /// <summary>The last tree finished; null when there is none. The caller disposes the lease.</summary>
     public SyntaxTreeLease? Lease()
     {
+        _memory.Read(this);
         lock (_gate)
         {
+            if (_givenAway && !_disposed)
+            {
+                _givenAway = false;
+                _handled = null;
+                Wake();
+            }
             // Under the lock, so the tree can't be replaced and freed while it is copied.
             return _tree is null ? null : new SyntaxTreeLease(_tree.Copy(), _treeVersion!);
         }
@@ -128,7 +146,29 @@ public sealed class SyntaxTreeService : IDisposable
                 Release();
             }
         }
+        _memory.Remove(this);
         _stop.Cancel();
+    }
+
+    /// <summary>
+    /// Frees the tree to make room for others'. Nobody is told: it wasn't read lately, and whoever
+    /// reads it next has it made again.
+    /// </summary>
+    internal void GiveAway()
+    {
+        lock (_gate)
+        {
+            if (_tree is null)
+            {
+                return;
+            }
+            _tree.Dispose();
+            _tree = null;
+            _treeVersion = null;
+            _givenAway = true;
+            _history.Clear();
+        }
+        _memory.Remove(this);
     }
 
     // Under _gate.
@@ -175,11 +215,13 @@ public sealed class SyntaxTreeService : IDisposable
                         (outcome, version) = await UpdateAsync(_limits.IdleBudget).ConfigureAwait(false);
                         if (outcome == Outcome.OutOfTime)
                         {
-                            // The tree there is stays, of the older version it is of.
-                            _logger.Log(DamlLogCategory.Extension, DamlLogLevel.Warning, $"Parsing a text of {version.Text.Length} characters took longer than {_limits.IdleBudget.TotalSeconds:0.#} s.");
-                            Handled(version);
+                            TookTooLong(version);
                         }
                     }
+                }
+                if (outcome == Outcome.Done)
+                {
+                    _timeouts = 0;
                 }
             }
             catch (OperationCanceledException) when (_stopping.IsCancellationRequested)
@@ -189,13 +231,9 @@ public sealed class SyntaxTreeService : IDisposable
             catch (GrammarLoadException e)
             {
                 // It won't load the next time either.
-                _logger.Log(DamlLogCategory.Extension, DamlLogLevel.Error, "The Daml parser can't be used. " + e.Message, e);
-                lock (_gate)
-                {
-                    _unusable = true;
-                    _handled = _target.Number;
-                    _history.Clear();
-                }
+                _logger.Log(DamlLogCategory.Extension, DamlLogLevel.Error, "The Daml parser can't be used, and the lexer does its work. " + e.Message, e);
+                StopTrying();
+                _health.GiveUp();
             }
 #pragma warning disable CA1031 // The worker must outlive a failure, and nobody awaits it to hear of one.
             catch (Exception e) when (e is not OutOfMemoryException)
@@ -204,7 +242,42 @@ public sealed class SyntaxTreeService : IDisposable
                 _logger.Log(DamlLogCategory.Extension, DamlLogLevel.Error, "Working out the syntax tree failed.", e);
                 // No tree of this version; a later one is tried again.
                 Publish(null, _attempted!, []);
+                CountFailure();
             }
+        }
+    }
+
+    private void TookTooLong(TextVersion version)
+    {
+        var message = $"Parsing a text of {version.Text.Length} characters took longer than {_limits.IdleBudget.TotalSeconds:0.#} s.";
+        if (++_timeouts < MaxTimeouts)
+        {
+            // The tree there is stays, of the older version it is of.
+            _logger.Log(DamlLogCategory.Extension, DamlLogLevel.Warning, message);
+            Handled(version);
+            return;
+        }
+        _logger.Log(DamlLogCategory.Extension, DamlLogLevel.Warning, message + " It is left to the lexer until it is opened again.");
+        StopTrying();
+        Publish(null, version, []);
+    }
+
+    private void StopTrying()
+    {
+        lock (_gate)
+        {
+            _unusable = true;
+            _handled = _target.Number;
+            _history.Clear();
+        }
+    }
+
+    private void CountFailure()
+    {
+        if (_health.Failed())
+        {
+            _logger.Log(DamlLogCategory.Extension, DamlLogLevel.Error,
+                $"The syntax trees failed {SyntaxTreeHealth.MaxFailures} times, so the lexer takes over. To try them again, set the syntax engine to Lexer in the options and back.");
         }
     }
 
@@ -272,7 +345,7 @@ public sealed class SyntaxTreeService : IDisposable
         DamlTree? replaced;
         lock (_gate)
         {
-            _handled = version.Number;
+            _handled = Math.Max(_handled ?? version.Number, version.Number);
             if (_disposed)
             {
                 tree?.Dispose();
@@ -281,9 +354,11 @@ public sealed class SyntaxTreeService : IDisposable
             replaced = _tree;
             _tree = tree;
             _treeVersion = tree is null ? null : version;
+            _givenAway = false;
             _history.ForgetUpTo(version.Number);
         }
         replaced?.Dispose();
+        MakeRoom(tree is null ? null : version.Text.Length);
         if (tree is null && replaced is null)
         {
             return;
@@ -297,6 +372,25 @@ public sealed class SyntaxTreeService : IDisposable
 #pragma warning restore CA1031
         {
             _logger.Log(DamlLogCategory.Extension, DamlLogLevel.Error, "A reader of the syntax tree failed.", e);
+            CountFailure();
+        }
+    }
+
+    private void MakeRoom(int? length)
+    {
+        if (length is null)
+        {
+            _memory.Remove(this);
+            return;
+        }
+        foreach (var document in _memory.Add(this, length.Value))
+        {
+            document.GiveAway();
+        }
+        // Closed in the meantime, it would stay on the list for good.
+        if (_stopping.IsCancellationRequested)
+        {
+            _memory.Remove(this);
         }
     }
 

@@ -32,6 +32,7 @@ internal sealed class DamlStructureView : Border, IDisposable
 {
     internal const string NoFile = "Open a Daml file to see its structure.";
     internal const string NeedsEngine = "The structure comes from the TreeSitter syntax engine. Turn it on under Tools > Options > EQ Daml Tools > General.";
+    internal const string Suspended = "The TreeSitter syntax engine is off after repeated errors; the Output window has them. To try again, set the syntax engine to Lexer in the options and back.";
     internal const string NoStructure = "There is no structure yet. Very large files have none.";
 
     private readonly DamlOpenViews _views;
@@ -199,7 +200,7 @@ internal sealed class DamlStructureView : Border, IDisposable
         {
             _shown = null;
             _model.Show([]);
-            Say(_reader.IsEngineOn ? NoStructure : NeedsEngine);
+            Say(_reader.IsEngineOn ? NoStructure : _engine.IsSuspended ? Suspended : NeedsEngine);
             return;
         }
         if (outline != _shown)

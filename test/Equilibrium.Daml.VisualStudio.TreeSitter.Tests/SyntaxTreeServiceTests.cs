@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -8,6 +9,7 @@ using System.Threading.Tasks;
 using Equilibrium.Daml.TestHelpers;
 using Equilibrium.Daml.VisualStudio.Core.Logging;
 using Equilibrium.Daml.VisualStudio.Core.Syntax.Tree;
+using Microsoft.Extensions.Time.Testing;
 using Shouldly;
 using Xunit;
 
@@ -266,15 +268,156 @@ public class SyntaxTreeServiceTests
     public async Task Without_the_library_there_are_no_trees_and_one_message()
     {
         var logger = new RecordingLogger();
+        var health = new SyntaxTreeHealth();
         var missing = new Lazy<DamlGrammar>(() => DamlGrammar.Load(@"C:\no\such\daml_ts.dll"));
         var first = new TextVersion(0, new StringTextSource(Source), 1);
-        using var service = new SyntaxTreeService(missing, first, Generous, logger);
+        using var service = new SyntaxTreeService(missing, first, Generous, logger, health);
         await Settled(service);
         service.TextChanged(new TextStep(first, first with { Number = 1 }, []));
         await Settled(service);
 
         service.Lease().ShouldBeNull();
         logger.Entries.ShouldHaveSingleItem().Exception.ShouldBeOfType<GrammarLoadException>().Failure.ShouldBe(GrammarLoadFailure.NotFound);
+        health.IsGivenUp.ShouldBeTrue();
+    }
+
+    [Fact, Trait("Category", "Unit")]
+    public async Task Failures_in_several_documents_give_trees_up_until_they_are_asked_for_again()
+    {
+        var logger = new RecordingLogger();
+        var health = new SyntaxTreeHealth();
+        var givenUp = 0;
+        health.GivenUp += (_, _) => givenUp++;
+        for (var i = 0; i < SyntaxTreeHealth.MaxFailures + 2; i++)
+        {
+            health.IsGivenUp.ShouldBe(i >= SyntaxTreeHealth.MaxFailures);
+            var document = new Document(Source);
+            using var service = document.Open(Generous, logger, health: health);
+            await Settled(service);
+            document.FailNext(new InvalidOperationException("gone"));
+            document.Edit("signatory p", "signatory q");
+            await Settled(service);
+        }
+
+        givenUp.ShouldBe(1);
+        logger.Entries.Count(e => e.Message.Contains("the lexer takes over")).ShouldBe(1);
+        health.Reset();
+        health.IsGivenUp.ShouldBeFalse();
+    }
+
+    [Fact, Trait("Category", "Unit")]
+    public async Task A_document_that_always_takes_too_long_is_left_alone()
+    {
+        var logger = new RecordingLogger();
+        var health = new SyntaxTreeHealth();
+        var document = new Document(LargeText);
+        using var service = document.Open(new SyntaxTreeLimits { Budget = TimeSpan.Zero, IdleDelay = TimeSpan.Zero, IdleBudget = TimeSpan.Zero }, logger, health: health);
+        await Settled(service);
+        for (var i = 0; i < 5; i++)
+        {
+            document.Undo(document.Text + "\n");
+            await Settled(service);
+        }
+
+        logger.Entries.Count.ShouldBe(3);
+        logger.Entries[2].Message.ShouldContain("left to the lexer");
+        health.IsGivenUp.ShouldBeFalse("one big file is no reason to do without trees elsewhere");
+    }
+
+    [Fact, Trait("Category", "Unit")]
+    public async Task Over_the_memory_limit_the_document_read_longest_ago_gives_up_its_tree_until_it_is_read_again()
+    {
+        var time = new FakeTimeProvider();
+        var memory = new SyntaxTreeMemory(Source.Length * 64 * 2, time);
+        var services = new List<SyntaxTreeService>();
+        async Task<SyntaxTreeService> OpenAsync()
+        {
+            var opened = new Document(Source).Open(Generous, memory: memory);
+            services.Add(opened);
+            await Settled(opened);
+            return opened;
+        }
+        static bool HasTree(SyntaxTreeService service)
+        {
+            using var lease = service.Lease();
+            return lease is not null;
+        }
+
+        var first = await OpenAsync();
+        var second = await OpenAsync();
+        time.Advance(TimeSpan.FromMinutes(1));
+        HasTree(first).ShouldBeTrue();
+        time.Advance(TimeSpan.FromMinutes(1));
+        var third = await OpenAsync();
+
+        memory.Bytes.ShouldBe(Source.Length * 64 * 2);
+        HasTree(first).ShouldBeTrue();
+        HasTree(third).ShouldBeTrue();
+        // Asking brings it back, and all three are in use now, so all stay.
+        HasTree(second).ShouldBeFalse();
+        await Settled(second);
+        HasTree(second).ShouldBeTrue();
+        HasTree(first).ShouldBeTrue();
+        HasTree(third).ShouldBeTrue();
+
+        services.ForEach(s => s.Dispose());
+        memory.Bytes.ShouldBe(0);
+    }
+
+    [Fact, Trait("Category", "Unit")]
+    public async Task A_document_without_its_tree_gets_a_new_one_when_it_is_edited()
+    {
+        var document = new Document(Source);
+        using var service = document.Open(Generous);
+        await Settled(service);
+
+        service.GiveAway();
+        document.Edit("module M", "module N");
+        await Settled(service);
+
+        using var lease = service.Lease();
+        lease.ShouldNotBeNull().Version.ShouldBe(document.Current);
+        lease.Tree.ToString().ShouldBe(Whole(document.Text));
+    }
+
+    [Fact, Trait("Category", "Unit")]
+    public async Task Opening_and_closing_a_workspace_twenty_times_leaves_no_handles_or_memory_behind()
+    {
+        var memory = new SyntaxTreeMemory();
+        var native = NativeHandle.Live;
+        (int Handles, long Bytes) afterFirst = default;
+        for (var round = 0; round < 20; round++)
+        {
+            var documents = Enumerable.Range(0, 10).Select(i => new Document(i == 0 ? LargeText : Source)).ToList();
+            var services = documents.Select(d => d.Open(Generous, memory: memory)).ToList();
+            await Task.WhenAll(services.Select(Settled));
+            documents[1].Edit("module M", "module N");
+            // Every other workspace is closed while it is still busy.
+            if (round % 2 == 0)
+            {
+                await Task.WhenAll(services.Select(Settled));
+            }
+            services.ForEach(s => s.Dispose());
+            await Task.WhenAll(services.Select(Settled));
+            if (round is 1 or 19)
+            {
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+                using var process = Process.GetCurrentProcess();
+                if (round == 1)
+                {
+                    afterFirst = (process.HandleCount, process.PrivateMemorySize64);
+                }
+                else
+                {
+                    process.HandleCount.ShouldBeLessThan(afterFirst.Handles + 50);
+                    // One round of trees alone is 8 MiB, so a leak would come to 150.
+                    process.PrivateMemorySize64.ShouldBeLessThan(afterFirst.Bytes + (50 * 1024 * 1024));
+                }
+            }
+        }
+        NativeHandle.Live.ShouldBe(native);
+        memory.Bytes.ShouldBe(0);
     }
 
     [Fact, Trait("Category", "Unit")]
@@ -400,6 +543,9 @@ public class SyntaxTreeServiceTests
         await work;
     }
 
+    private static SyntaxTreeService Service(TextVersion version, SyntaxTreeLimits limits, IDamlLogger logger, SyntaxTreeHealth health, TaskScheduler slots, SyntaxTreeMemory memory) =>
+        new(new Lazy<DamlGrammar>(() => TestGrammar.Instance), version, limits, logger, health, slots, memory);
+
     /// <summary>A document as an editor has it: numbered versions, and every change reported to the service.</summary>
     private sealed class Document
     {
@@ -418,13 +564,11 @@ public class SyntaxTreeServiceTests
 
         public int Lines { get; set; } = 1;
 
-        public SyntaxTreeService Open(SyntaxTreeLimits limits, IDamlLogger? logger = null, TaskScheduler? slots = null)
+        public SyntaxTreeService Open(SyntaxTreeLimits limits, IDamlLogger? logger = null, TaskScheduler? slots = null, SyntaxTreeHealth? health = null, SyntaxTreeMemory? memory = null)
         {
             // Made again, in case the first read is to be held.
             Current = Version(0);
-            return _service = slots is null
-                ? new SyntaxTreeService(new Lazy<DamlGrammar>(() => TestGrammar.Instance), Current, limits, logger ?? new RecordingLogger())
-                : new SyntaxTreeService(new Lazy<DamlGrammar>(() => TestGrammar.Instance), Current, limits, logger ?? new RecordingLogger(), slots);
+            return _service = Service(Current, limits, logger ?? new RecordingLogger(), health ?? new SyntaxTreeHealth(), slots ?? TaskScheduler.Default, memory ?? new SyntaxTreeMemory());
         }
 
         public void Edit(string oldText, string newText) => Change(oldText, newText, reported: true);
