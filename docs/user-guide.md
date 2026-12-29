@@ -214,7 +214,7 @@ Tools > Options > EQ Daml Tools > General.
 | Run all scripts on open | off | Passes `--studio-auto-run-all-scripts=yes`. |
 | Restart an unresponsive server | on | Restarts the server if it does not answer within two minutes. |
 | Update C# bindings in the background (preview) | off | Regenerates C# about two seconds after a Daml file is saved, so IntelliSense sees new types before the next build. |
-| Syntax engine (preview) | Lexer | *TreeSitter* refines colors with a syntax tree kept in the background by a native parser, which runs inside Visual Studio: a crash in it would close Visual Studio. *Lexer* never loads it. |
+| Syntax engine (preview) | Lexer | *TreeSitter* keeps a syntax tree in the background, for finer colors, more folding, the Daml Structure window and search. Its native parser runs inside Visual Studio: a crash in it would close Visual Studio. *Lexer* never loads it. |
 
 Changes to the first six settings apply after a server restart; a bar offers **Restart now**.
 

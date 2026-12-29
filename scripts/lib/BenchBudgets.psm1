@@ -22,6 +22,12 @@ function Get-BenchBudgets {
         # The binding index of 500 generated Daml types on a fresh, bound compilation.
         'BindingIndexBenchmarks.BuildWithColdCatalog' = 300
         'BindingIndexBenchmarks.BuildWithWarmCatalog' = 300
+        # The syntax tree of the same file, parsed in the background.
+        'TreeSitterBenchmarks.ParseWholeFile'         = 40
+        'TreeSitterBenchmarks.ReparseAfterOneLetter'  = 6
+        # Colours are asked for on the UI thread, mostly a line at a time.
+        'TreeSitterBenchmarks.ColorViewport'          = 5
+        'TreeSitterBenchmarks.ColorOneLine'           = 1
     }
 }
 
@@ -29,14 +35,15 @@ function Get-UnbudgetedBenchmarks {
     <#
     .SYNOPSIS
         Benchmarks that are measured but have no budget: lexing and the tree together is the sum of
-        two budgeted steps, and smart indent has no figure in the test strategy yet. Listed, so a
-        benchmark can't go unchecked by being forgotten.
+        two budgeted steps, and smart indent has no figure in the test strategy yet; nor have the
+        symbols of a file, and the lexer's colours are there to compare the tree's with. Listed, so
+        a benchmark can't go unchecked by being forgotten.
     #>
     [CmdletBinding()]
     [OutputType([string[]])]
     param()
 
-    return @('LayoutBenchmarks.LexAndAnalyzeFile', 'LayoutBenchmarks.IndentInTheMiddle')
+    return @('LayoutBenchmarks.LexAndAnalyzeFile', 'LayoutBenchmarks.IndentInTheMiddle', 'TreeSitterBenchmarks.ListSymbols', 'TreeSitterBenchmarks.ColorViewportWithLexer')
 }
 
 function Read-BenchResults {

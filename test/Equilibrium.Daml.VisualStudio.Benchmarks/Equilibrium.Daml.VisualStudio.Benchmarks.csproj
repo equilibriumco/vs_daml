@@ -29,11 +29,17 @@
       <_Parameter1>NuGetPackageRoot</_Parameter1>
       <_Parameter2>$(NuGetPackageRoot)</_Parameter2>
     </AssemblyAttribute>
+    <!-- Where scripts/build.ps1 puts the native parser. -->
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>DamlParserLibrary</_Parameter1>
+      <_Parameter2>$(RepoRoot)build\native\x64\Release\daml_ts.dll</_Parameter2>
+    </AssemblyAttribute>
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Equilibrium.Daml.VisualStudio.Core\Equilibrium.Daml.VisualStudio.Core.csproj" />
     <ProjectReference Include="..\..\src\Equilibrium.Daml.VisualStudio.Roslyn\Equilibrium.Daml.VisualStudio.Roslyn.csproj" Condition="'$(TargetFramework)' == 'net48'" />
+    <ProjectReference Include="..\..\src\Equilibrium.Daml.VisualStudio.TreeSitter\Equilibrium.Daml.VisualStudio.TreeSitter.csproj" Condition="'$(TargetFramework)' == 'net48'" />
   </ItemGroup>
 
   <ItemGroup>
@@ -42,9 +48,10 @@
     <EmbeddedResource Include="..\fixtures\bindings\kinds\csharp\**\*.cs" LogicalName="kinds/$([System.String]::Copy('%(RecursiveDir)').Replace('\','/'))%(Filename)%(Extension)" />
   </ItemGroup>
 
-  <!-- The index lives in a net48 project, as it runs in Visual Studio; there is no net10.0 build to compare with. -->
+  <!-- The index and the syntax trees live in net48 projects, as they run in Visual Studio; there is no net10.0 build to compare with. -->
   <ItemGroup Condition="'$(TargetFramework)' != 'net48'">
     <Compile Remove="BindingIndexBenchmarks.cs" />
+    <Compile Remove="TreeSitterBenchmarks.cs" />
   </ItemGroup>
 
 </Project>

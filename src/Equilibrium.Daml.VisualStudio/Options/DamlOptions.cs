@@ -80,7 +80,7 @@ public sealed class DamlOptions : BaseOptionModel<DamlOptions>, IDamlGeneralOpti
     /// <inheritdoc />
     [Category(Editor)]
     [DisplayName("Syntax engine (preview)")]
-    [Description("Lexer: colors from the extension's own lexer. TreeSitter: also tells functions, constructors, fields, parameters and modules apart, from a syntax tree that the native tree-sitter parser keeps in the background. Open files follow at once.")]
+    [Description("Lexer: colors and folding from the extension's own lexer. TreeSitter: finer colors, more folding, the Daml Structure window and Daml symbols in search, from a syntax tree kept in the background. Its native parser runs inside Visual Studio: a crash in it would close Visual Studio. Open files follow at once.")]
     [DefaultValue(SyntaxEngine.Lexer)]
     public SyntaxEngine SyntaxEngine { get; set; } = SyntaxEngine.Lexer;
 

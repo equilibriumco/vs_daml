@@ -13,7 +13,7 @@ internal static class Program
     private static void Main(string[] args)
     {
         var config = ManualConfig.Create(DefaultConfig.Instance)
-            .AddColumn(StatisticColumn.Median)
+            .AddColumn(StatisticColumn.Median, StatisticColumn.P95)
             .AddExporter(JsonExporter.Brief);
         BenchmarkSwitcher.FromAssembly(typeof(Program).Assembly).Run(args, config);
     }
