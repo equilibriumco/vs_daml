@@ -11,6 +11,7 @@ internal static class JobNativeMethods
     public const uint CreateNoWindow = 0x08000000;
     public const int StartfUseStdHandles = 0x00000100;
     public const uint JobObjectLimitKillOnJobClose = 0x00002000;
+    public const int JobObjectBasicAccountingInformationClass = 1;
     public const int JobObjectExtendedLimitInformationClass = 9;
     public const uint DuplicateSameAccess = 0x00000002;
     public static readonly IntPtr ProcThreadAttributeHandleList = (IntPtr)0x00020002;
@@ -70,6 +71,19 @@ internal static class JobNativeMethods
     }
 
     [StructLayout(LayoutKind.Sequential)]
+    internal struct JobObjectBasicAccountingInformation
+    {
+        public long TotalUserTime;
+        public long TotalKernelTime;
+        public long ThisPeriodTotalUserTime;
+        public long ThisPeriodTotalKernelTime;
+        public uint TotalPageFaultCount;
+        public uint TotalProcesses;
+        public uint ActiveProcesses;
+        public uint TotalTerminatedProcesses;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
     internal struct IoCounters
     {
         public ulong ReadOperationCount;
@@ -99,6 +113,11 @@ internal static class JobNativeMethods
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static extern bool SetInformationJobObject(SafeJobHandle job, int infoClass, ref JobObjectExtendedLimitInformation info, int length);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool QueryInformationJobObject(SafeJobHandle job, int infoClass, out JobObjectBasicAccountingInformation info, int length, IntPtr returnLength);
 
     [DllImport("kernel32.dll", SetLastError = true)]
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]

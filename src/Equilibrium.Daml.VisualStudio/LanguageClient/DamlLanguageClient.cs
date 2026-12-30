@@ -66,7 +66,7 @@ internal sealed class DamlLanguageClient : ILanguageClient, ILanguageClientCusto
         _scriptResults = scriptResults;
         var files = new PhysicalFileSystem();
         var manifests = new YamlManifestReader(files);
-        var runner = new ProcessRunner();
+        var runner = new ProcessRunner(problem => logger.Log(DamlLogCategory.LanguageServer, DamlLogLevel.Warning, problem));
         _discovery = new WorkspaceDiscovery(files, manifests);
         _host = new LanguageServerHost(runner, new SdkResolver(runner, new AssistantLocator(), manifests), logger, manifests: manifests);
         _watcher = new WorkspaceWatcher(_host);

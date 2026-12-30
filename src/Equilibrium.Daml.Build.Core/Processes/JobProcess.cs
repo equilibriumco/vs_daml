@@ -107,7 +107,7 @@ internal sealed class JobProcess : IRunningProcess
             ProcessInformation info;
             lock (CreateLock)
             {
-                info = Create(application, commandLine, environment, spec, job, [childIn.SafePipeHandle, childOut.SafePipeHandle, childErr.SafePipeHandle]);
+                info = Create(application, commandLine, environment, spec, job, [childIn.SafePipeHandle, childOut.SafePipeHandle, childErr.SafePipeHandle], hook);
             }
             CloseHandle(info.Thread);
             process = new SafeProcessHandle(info.Process, ownsHandle: true);
@@ -139,6 +139,14 @@ internal sealed class JobProcess : IRunningProcess
             Marshal.FreeHGlobal(environment);
         }
     }
+
+    /// <summary>
+    /// Whether the program, or anything it started, still runs. When that can't be told, it does:
+    /// then nobody stops waiting for its output too early.
+    /// </summary>
+    public bool IsTreeRunning =>
+        !_job.IsClosed && (!QueryInformationJobObject(_job, JobObjectBasicAccountingInformationClass, out var info, Marshal.SizeOf<JobObjectBasicAccountingInformation>(), IntPtr.Zero)
+            || info.ActiveProcesses > 0);
 
     public void KillTree() => TerminateJobObject(_job, 1);
 
@@ -174,7 +182,7 @@ internal sealed class JobProcess : IRunningProcess
 
     // Creates the process with inheritable copies of the child's three pipe ends, which only
     // live for the duration of the call. Callers hold CreateLock.
-    private static ProcessInformation Create(string application, char[] commandLine, IntPtr environment, ProcessSpec spec, SafeJobHandle job, SafePipeHandle[] childEnds)
+    private static ProcessInformation Create(string application, char[] commandLine, IntPtr environment, ProcessSpec spec, SafeJobHandle job, SafePipeHandle[] childEnds, Action<ProcessRunner.StartStage, int>? hook)
     {
         var inheritable = new IntPtr[childEnds.Length];
         var attributeList = IntPtr.Zero;
@@ -186,6 +194,7 @@ internal sealed class JobProcess : IRunningProcess
             {
                 inheritable[i] = InheritableCopy(childEnds[i]);
             }
+            hook?.Invoke(ProcessRunner.StartStage.HandlesInheritable, 0);
 
             // Only the three pipe ends are inherited, not every inheritable handle in the host.
             handleList = Marshal.AllocHGlobal(IntPtr.Size * inheritable.Length);

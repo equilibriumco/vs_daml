@@ -15,6 +15,7 @@ public interface IProcessRunner
     /// Runs a program to completion with its input closed and collects its output. On timeout
     /// the whole process tree is killed and <see cref="TimeoutException"/> is thrown; on
     /// cancellation the tree is killed and <see cref="OperationCanceledException"/> is thrown.
+    /// It never waits for a process it didn't start, even one that holds the program's output open.
     /// </summary>
     /// <exception cref="FileNotFoundException">The program doesn't exist.</exception>
     Task<ProcessResult> RunAsync(ProcessSpec spec, CancellationToken cancellationToken);

@@ -170,6 +170,54 @@ public sealed class ProcessRunnerTests : IDisposable
     }
 
     [Fact, Trait("Category", "Process")]
+    public async Task A_finished_program_is_not_waited_for_when_a_process_from_elsewhere_holds_its_output()
+    {
+        var reports = new List<string>();
+        using var stranger = new Stranger(reports.Add);
+        var watch = Stopwatch.StartNew();
+
+        var result = await stranger.Runner.RunAsync(Spec(_fake.ExecutablePath, "anything"), CancellationToken.None);
+
+        watch.Elapsed.ShouldBeLessThan(TimeSpan.FromSeconds(30));
+        stranger.IsRunning.ShouldBeTrue("it has to outlive the run to prove anything");
+        result.ShouldBe(new ProcessResult(3, "out ", "err "));
+        reports.ShouldHaveSingleItem().ShouldContain("holds its output open");
+    }
+
+    [Theory, Trait("Category", "Process")]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_stopped_program_is_not_waited_for_when_a_process_from_elsewhere_holds_its_output(bool cancelled)
+    {
+        var reports = new List<string>();
+        using var stranger = new Stranger(reports.Add);
+        using var cancel = new CancellationTokenSource(cancelled ? TimeSpan.FromSeconds(1) : Generous);
+        var spec = Spec(HangingWrapper()) with { Timeout = cancelled ? Generous : TimeSpan.FromSeconds(1) };
+        var watch = Stopwatch.StartNew();
+
+        var error = await Should.ThrowAsync<Exception>(() => stranger.Runner.RunAsync(spec, cancel.Token));
+
+        watch.Elapsed.ShouldBeLessThan(TimeSpan.FromSeconds(30));
+        stranger.IsRunning.ShouldBeTrue("it has to outlive the run to prove anything");
+        (error is OperationCanceledException).ShouldBe(cancelled);
+        (error is TimeoutException).ShouldBe(!cancelled);
+        reports.Count.ShouldBe(cancelled ? 0 : 1, string.Join(Environment.NewLine, reports));
+    }
+
+    // The program is gone at once, but what it started is still ours, and still writing.
+    [Fact, Trait("Category", "Process")]
+    public async Task What_a_finished_program_left_running_is_waited_for()
+    {
+        var child = Wrapper("child", "ping -n 9 127.0.0.1 >nul\r\necho late");
+        var leaving = Wrapper("leaving", $"echo early\r\nstart /b cmd /c \"{child}\"");
+
+        var result = await _runner.RunAsync(Spec(leaving), CancellationToken.None);
+
+        result.Stdout.ShouldContain("early");
+        result.Stdout.ShouldContain("late");
+    }
+
+    [Fact, Trait("Category", "Process")]
     public async Task Killing_the_tree_ends_the_wrapper_and_its_children()
     {
         using var running = _runner.Start(Spec(HangingWrapper()));
@@ -278,6 +326,40 @@ public sealed class ProcessRunnerTests : IDisposable
     public void A_program_named_without_its_path_is_refused()
     {
         Should.Throw<ArgumentException>(() => _runner.Start(new ProcessSpec("dpm.exe", [])));
+    }
+
+    // Another part of the host starting a process of its own at the worst moment, the way
+    // Process.Start does: with every handle that can be inherited just then, the pipes included.
+    private sealed class Stranger : IDisposable
+    {
+        private Process? _process;
+
+        public Stranger(Action<string>? report = null) => Runner = new ProcessRunner((stage, _) =>
+        {
+            if (stage == ProcessRunner.StartStage.HandlesInheritable)
+            {
+                _process = Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "ping.exe"), "-n 90 127.0.0.1")
+                {
+                    UseShellExecute = false,
+                    CreateNoWindow = true,
+                    RedirectStandardInput = true,
+                });
+            }
+        }, report);
+
+        public ProcessRunner Runner { get; }
+
+        public bool IsRunning => _process is { HasExited: false };
+
+        public void Dispose()
+        {
+            if (_process is { } process)
+            {
+                process.Kill();
+                process.WaitForExit(10_000);
+                process.Dispose();
+            }
+        }
     }
 
     private static async Task<IReadOnlyList<Process>> WaitForChildrenAsync(int parentId)
