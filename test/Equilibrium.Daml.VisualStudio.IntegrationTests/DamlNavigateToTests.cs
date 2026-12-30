@@ -20,6 +20,7 @@ public class DamlNavigateToTests
         {
             var folder = Ide.CopySample("single-package");
             Ide.OpenFolder(folder);
+            await Ide.WaitForFolderAsync(folder);
 
             // No file is open: the names come from the disk.
             Assert.Equal("Asset", Assert.Single(await SearchAsync("Asset"), i => i.Name == "Asset").Name);

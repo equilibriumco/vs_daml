@@ -26,7 +26,8 @@ namespace Equilibrium.Daml.VisualStudio.IntegrationTests;
 // the extension the way a user does; only setting an option reaches into it (SetDamlOptionAsync).
 internal static class Ide
 {
-    // Must match the extension's command set and its "language server ready" UI context.
+    // Must match the extension's package, command set and "language server ready" UI context.
+    public const string DamlPackage = "117354e2-f560-49ff-8753-121bb9a6b227";
     public const string DamlCommandSet = "{9387515d-2cd9-4b38-87ba-e7d2f53a9d0d}";
     public const int RestartLanguageServerCommand = 0x0200;
     private static readonly Guid LanguageServerReady = new("6cc58c93-db1a-42f9-999d-5f010a023df2");
@@ -167,6 +168,19 @@ internal static class Ide
         ThreadHelper.ThrowIfNotOnUIThread();
         var solution = Service<SVsSolution, IVsSolution7>();
         solution.OpenFolder(folder);
+    }
+
+    /// <summary>Waits until Visual Studio has the folder open: <see cref="OpenFolder"/> returns before that.</summary>
+    public static async Task WaitForFolderAsync(string folder)
+    {
+        await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+        var solution = Service<SVsSolution, IVsSolution>();
+        Assert.True(await UntilAsync(async () =>
+        {
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+            return ErrorHandler.Succeeded(solution.GetSolutionInfo(out var open, out _, out _))
+                && string.Equals(open?.TrimEnd('\\'), folder.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase);
+        }, TimeSpan.FromSeconds(30)), $"{folder} didn't open.");
     }
 
     /// <summary>Closes the folder and waits for its server to stop, so the next test starts clean.</summary>
@@ -782,9 +796,12 @@ internal static class Ide
     public static async Task<object?> SetDamlOptionAsync(string name, object value)
     {
         await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
-        var assembly = AppDomain.CurrentDomain.GetAssemblies().FirstOrDefault(a => a.GetName().Name == "Equilibrium.Daml.VisualStudio");
-        Assert.True(assembly is not null, "The Daml extension isn't loaded yet; open a Daml file first.");
-        var options = assembly!.GetType("Equilibrium.Daml.VisualStudio.Options.DamlOptions")!;
+        // The options page loads the package when no Daml file has been open yet; so does this.
+        var packageGuid = new Guid(DamlPackage);
+        var package = await ((IVsShell7)Service<SVsShell, IVsShell>()).LoadPackageAsync(ref packageGuid);
+        Assert.True(package is not null, "The Daml package didn't load.");
+        await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+        var options = package!.GetType().Assembly.GetType("Equilibrium.Daml.VisualStudio.Options.DamlOptions")!;
         var liveTask = (Task)options.GetMethod("GetLiveInstanceAsync", BindingFlags.Static | BindingFlags.Public | BindingFlags.FlattenHierarchy)!.Invoke(null, null)!;
         await liveTask;
         var live = liveTask.GetType().GetProperty("Result")!.GetValue(liveTask)!;
