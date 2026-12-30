@@ -13,7 +13,7 @@ at least 99% are required, and every other file must be a known exception below.
 | daml | release/3.8.x `6c1023a` | 3.8 (release/3.8.x, 2026-12-18) | Apache-2.0 | 258 | 256 |
 | daml-finance | main `5ba1463` | 2.10.0 | Apache-2.0 | 312 | 312 |
 | splice | 0.11.0 `c732018` | 3.5.2 | Apache-2.0 | 214 | 214 |
-| samples | working tree | 3.8.0 | Apache-2.0 | 9 | 8 |
+| samples | working tree | 3.8.1 | Apache-2.0 | 9 | 8 |
 
 ## Daml constructs
 

@@ -33,7 +33,7 @@ says what to include.
 
 ## Getting started
 
-1. Install dpm and an SDK: `dpm install 3.8.0`.
+1. Install dpm and an SDK: `dpm install 3.8.1`.
 2. Open a folder with a `daml.yaml` (File > Open > Folder) and open a `.daml` file. The status bar shows
    *EQ Daml: ready* when the language server is up.
 3. For a solution, create a project from *Daml and .NET App*, then build.

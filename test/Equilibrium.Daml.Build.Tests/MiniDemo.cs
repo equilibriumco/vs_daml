@@ -10,7 +10,7 @@ namespace Equilibrium.Daml.Build.Tests;
 /// </summary>
 internal static class MiniDemo
 {
-    public const string Sdk = "3.8.0";
+    public const string Sdk = "3.8.1";
 
     public const string PackageId = "8d8150a4cc23139f4bb8e55d4086c8a7c7ba65070749329873c2baf228c83720";
 

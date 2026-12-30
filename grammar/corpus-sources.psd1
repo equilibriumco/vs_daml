@@ -53,7 +53,7 @@
             # This repository's own samples, taken from the working tree (Local: no fetch).
             Name        = 'samples'
             Local       = $true
-            Sdk         = '3.8.0'
+            Sdk         = '3.8.1'
             License     = 'Apache-2.0'
             LicenseFile = 'LICENSE'
             Paths       = @(

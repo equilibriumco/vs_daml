@@ -9,8 +9,8 @@
         MinimumVersion = '1.0.20'
         Sdks    = @(
             # First entry is the default SDK and the one dpm itself is bootstrapped from.
-            @{ Version = '3.8.0'; Sha256 = '925332d6c516c1562c856141d91b03daadb955555d05f27d2d2ab444f078030c' }
-            @{ Version = '3.7.6'; Sha256 = 'aa68b6a10de7a8b143be187d0f97be611fecde677b6c07759fe3a7f8b20647e8' }
+            @{ Version = '3.8.1'; Sha256 = 'b60f94a6e981b459694b507fcada03c79dcf8c5fc8a33595bbab5315b914229f' }
+            @{ Version = '3.7.7'; Sha256 = '221d31f3d43e844134f95bc77d5f95c9d9d18f901a9032f552ced4c346f9a368' }
         )
     }
 

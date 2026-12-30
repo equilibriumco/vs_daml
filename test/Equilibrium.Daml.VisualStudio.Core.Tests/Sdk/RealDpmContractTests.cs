@@ -12,7 +12,7 @@ using Xunit;
 
 namespace Equilibrium.Daml.VisualStudio.Core.Tests.Sdk;
 
-// The installed dpm and SDK 3.8.0 (scripts/bootstrap.ps1 -Install): the outputs the unit tests
+// The installed dpm and SDK 3.8.1 (scripts/bootstrap.ps1 -Install): the outputs the unit tests
 // replay must still be what the real tools print.
 public class RealDpmContractTests
 {
@@ -55,7 +55,7 @@ public class RealDpmContractTests
         var sdk = await resolver.ResolveAsync(workspace, new LanguageServerOptions { DpmPath = dpmPath }, CancellationToken.None);
 
         sdk.Assistant.Kind.ShouldBe(AssistantKind.Dpm);
-        sdk.ContextSdkVersion.ShouldBe("3.8.0");
+        sdk.ContextSdkVersion.ShouldBe("3.8.1");
         sdk.CoordinatorVersion.ShouldNotBeNull().ShouldStartWith("3.8.");
         sdk.SupportsMultiIde.ShouldBe(true);
         sdk.Notes.ShouldBeEmpty();

@@ -14,7 +14,7 @@ generated from Daml in the same build.
 | JDK | 17 or later, for C# generation and for running scripts and tests. Not needed for editing. `JAVA_HOME` or `java` on `PATH`. |
 | .NET SDK | 10.0, for solutions with Daml and C# projects. Generated C# targets `net10.0` and needs `Daml.Runtime` and `Daml.Ledger.Abstractions` 0.8.3. |
 
-MSBuild builds are tested with MSBuild 18.11 and 18.12 and with `dotnet build` (.NET SDK 10.0.402).
+MSBuild builds are tested with MSBuild 18.11 and 18.12 and with `dotnet build` (.NET SDK 10.0.405).
 
 ## Installation
 
@@ -185,7 +185,7 @@ Boolean values accept MSBuild forms (`true`/`false`, `on`/`off`, `yes`/`no`). Ot
 |---|---|---|
 | `EQD0001` / `EQD0002` | Daml compiler error / warning. | Fix the Daml at the reported location. |
 | `EQD0100` | Invalid property, item, path or `daml.yaml` field. | See the message. |
-| `EQD0101` | dpm, the pinned SDK or the generator is not installed. | Install it (`dpm install 3.8.0`), set `EqDamlDpmPath`, or set `EqDamlAllowToolInstall`. |
+| `EQD0101` | dpm, the pinned SDK or the generator is not installed. | Install it (`dpm install 3.8.1`), set `EqDamlDpmPath`, or set `EqDamlAllowToolInstall`. |
 | `EQD0102` | No JDK 17+ for the generator. | Install a JDK or set `EqDamlJavaHome`. |
 | `EQD0103` | dpm older than 1.0.22. | Update dpm. |
 | `EQD0104` | Generation failed. | See the message; for a locked file, build again. |
